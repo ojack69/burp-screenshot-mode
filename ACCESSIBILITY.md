@@ -41,7 +41,8 @@ Our priorities are:
   to talk to a screen reader.
 - The right-click actions in the preview (highlight or redact the selected text) need a mouse. The same rules can
   be added from the *Rules* tab with **+**, and the header actions from the *Headers* tab.
-- The contrast of highlights depends on the color you pick; the extension doesn't check it.
+- The contrast of highlights, and of the colors of a custom theme, depends on the colors you pick; the extension
+  doesn't check it.
 - An exported PNG has no alternative text: add it in your report.
 
 If one of these blocks you, please tell us: it helps us decide what to fix first.

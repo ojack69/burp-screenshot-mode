@@ -3,7 +3,9 @@ package it.unlocksecurity.burp.screenshotmode.model;
 public enum ThemeMode implements Labeled {
     AUTO("auto", "Follow Burp"),
     DARK("dark", "Dark"),
-    LIGHT("light", "Light");
+    LIGHT("light", "Light"),
+    /** {@link Settings#colorBase}, with the colors of {@link Settings#colors}. */
+    CUSTOM("custom", "Custom");
 
     private final String id;
     private final String label;

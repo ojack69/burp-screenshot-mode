@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Direction;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -199,6 +200,17 @@ public final class TemplateCodec {
         object.addProperty("showTimestamp", settings.showTimestamp);
         object.addProperty("showResponseInfo", settings.showResponseInfo);
         object.addProperty("theme", settings.theme.id());
+        if (settings.theme == ThemeMode.CUSTOM) {
+            JsonObject colors = new JsonObject();
+            colors.addProperty("base", settings.colorBase.id());
+            for (ColorRole role : ColorRole.values()) {
+                String hex = settings.colors.get(role);
+                if (hex != null) {
+                    colors.addProperty(role.id(), hex);
+                }
+            }
+            object.add("colors", colors);
+        }
         object.addProperty("view", settings.view.id());
         object.addProperty("url", settings.url.id());
         object.addProperty("lineNumbers", settings.lineNumbers);
@@ -333,6 +345,7 @@ public final class TemplateCodec {
             theme != null && isString(theme)
                 ? lenientEnum(ThemeMode.class, theme.getAsString(), ThemeMode.AUTO)
                 : ThemeMode.AUTO;
+        parseColors(object.get("colors"), settings);
 
         JsonElement view = object.get("view");
         settings.view =
@@ -345,6 +358,31 @@ public final class TemplateCodec {
             url != null && isString(url) ? lenientEnum(UrlMode.class, url.getAsString(), UrlMode.FULL) : UrlMode.FULL;
         settings.lineNumbers = optionalBoolean(object, "lineNumbers", true);
         return settings;
+    }
+
+    /**
+     * The colors of a custom theme are optional: a base this release doesn't know reads as light, and a part it doesn't
+     * know, or a color it can't read, as the base's color.
+     */
+    private static void parseColors(JsonElement element, Settings settings) {
+        if (element == null || !element.isJsonObject()) {
+            return;
+        }
+        JsonObject colors = element.getAsJsonObject();
+        JsonElement base = colors.get("base");
+        settings.colorBase =
+            base != null &&
+            isString(base) &&
+            lenientEnum(ThemeMode.class, base.getAsString(), ThemeMode.LIGHT) == ThemeMode.DARK
+                ? ThemeMode.DARK
+                : ThemeMode.LIGHT;
+        for (ColorRole role : ColorRole.values()) {
+            JsonElement hex = colors.get(role.id());
+            String value = hex != null && isString(hex) ? hex.getAsString().strip().toLowerCase(Locale.ROOT) : "";
+            if (value.matches("#?[0-9a-f]{6}")) {
+                settings.colors.put(role, value.startsWith("#") ? value : "#" + value);
+            }
+        }
     }
 
     /** The text size is optional: templates saved before it existed, or with one this release can't read, follow Burp. */

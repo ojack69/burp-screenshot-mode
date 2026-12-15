@@ -39,7 +39,11 @@ class SegmentedControlTest {
     @Test
     void arrowKeysMoveTheSelectionAndWrap() {
         List<ThemeMode> changes = new ArrayList<>();
-        SegmentedControl<ThemeMode> control = new SegmentedControl<>(ThemeMode.values(), ThemeMode.AUTO, changes::add);
+        SegmentedControl<ThemeMode> control = new SegmentedControl<>(
+            new ThemeMode[] { ThemeMode.AUTO, ThemeMode.DARK, ThemeMode.LIGHT },
+            ThemeMode.AUTO,
+            changes::add
+        );
         press(control, KeyEvent.VK_RIGHT);
         press(control, KeyEvent.VK_RIGHT);
         press(control, KeyEvent.VK_RIGHT);

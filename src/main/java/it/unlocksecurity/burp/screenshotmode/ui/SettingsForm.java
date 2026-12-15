@@ -1,5 +1,6 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
@@ -19,12 +20,14 @@ import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.model.ViewMode;
 import it.unlocksecurity.burp.screenshotmode.model.Visibility;
 import it.unlocksecurity.burp.screenshotmode.model.WidthMode;
+import it.unlocksecurity.burp.screenshotmode.render.Palette;
 import it.unlocksecurity.burp.screenshotmode.render.RuleEngine;
 import it.unlocksecurity.burp.screenshotmode.render.RuleStatus;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
 import it.unlocksecurity.burp.screenshotmode.storage.HeaderCatalogFile;
 import it.unlocksecurity.burp.screenshotmode.storage.TemplateCodec;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -43,6 +46,7 @@ import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -104,6 +108,8 @@ final class SettingsForm extends JPanel {
     private final JButton restoreAppearance = Widgets.button("Restore defaults");
     private SegmentedControl<UrlMode> urlBar;
     private JLabel urlBarLabel;
+    /** The colors of the custom theme, under the theme. */
+    private JPanel customColors;
     private SegmentedControl<MessageMode> messages;
     private JLabel messagesLabel;
     private SegmentedControl<Disposition> layout;
@@ -764,10 +770,19 @@ final class SettingsForm extends JPanel {
         );
 
         SegmentedControl<ThemeMode> theme = Widgets.segmented(ThemeMode.values(), settings.theme, value -> {
+            if (value == ThemeMode.CUSTOM && settings.theme != ThemeMode.CUSTOM) {
+                // From the theme the screenshot had, so choosing Custom changes nothing until a color does.
+                settings.colorBase = settings.theme == ThemeMode.AUTO ? burpTheme() : settings.theme;
+            }
             settings.theme = value;
+            showColors();
             onChange.run();
         });
         addRow(grid, row++, "Theme", theme, "Colors of the screenshot", false);
+        customColors = new JPanel(new GridBagLayout());
+        customColors.setOpaque(false);
+        addOption(grid, row++, customColors, null);
+        showColors();
 
         addHeading(grid, row++, "Content");
         urlBar = Widgets.segmented(UrlMode.values(), settings.url, value -> {
@@ -806,6 +821,122 @@ final class SettingsForm extends JPanel {
         Widgets.Stack stack = new Widgets.Stack(0, false);
         stack.addItem(grid);
         return stack;
+    }
+
+    /** Burp's own theme, light or dark, from its look and feel. */
+    private static ThemeMode burpTheme() {
+        return Widgets.themeColor("Panel.background", Color.WHITE).getRed() < 128 ? ThemeMode.DARK : ThemeMode.LIGHT;
+    }
+
+    /**
+     * The custom theme's base and colors, built again to show the current ones, and only with the custom theme. Each
+     * color says in words whether it is its own or the base theme's.
+     */
+    private void showColors() {
+        customColors.removeAll();
+        Container cell = customColors.getParent();
+        if (cell != null) {
+            cell.setVisible(settings.theme == ThemeMode.CUSTOM);
+        }
+        if (settings.theme != ThemeMode.CUSTOM) {
+            return;
+        }
+        int row = 0;
+        SegmentedControl<ThemeMode> base = Widgets.segmented(
+            new ThemeMode[] { ThemeMode.LIGHT, ThemeMode.DARK },
+            settings.colorBase,
+            value -> {
+                settings.colorBase = value;
+                showColors();
+                onChange.run();
+            }
+        );
+        addColorRow(row++, "Based on", base, "Backgrounds, borders and the colors not set here");
+        Palette basePalette = settings.colorBase == ThemeMode.DARK ? Palette.DARK : Palette.LIGHT;
+        for (ColorRole role : ColorRole.values()) {
+            String own = settings.colors.get(role);
+            Color shown = own == null ? basePalette.color(role) : RuleEngine.parseColor(own, basePalette.color(role));
+            String hex = RuleEngine.toHex(shown);
+            JButton button = new JButton(own == null ? hex + " (base)" : hex, new Widgets.SwatchIcon(shown, 12));
+            button.setIconTextGap(6);
+            button.getAccessibleContext().setAccessibleName(role.label() + " color");
+            button.addActionListener(event -> {
+                Color chosen = JColorChooser.showDialog(this, role.label() + " color", shown);
+                if (chosen == null) {
+                    return;
+                }
+                // The base's own color is no color of the template's: it follows the base again.
+                if (chosen.getRGB() == basePalette.color(role).getRGB()) {
+                    settings.colors.remove(role);
+                } else {
+                    settings.colors.put(role, RuleEngine.toHex(chosen));
+                }
+                showColors();
+                onChange.run();
+            });
+            addColorRow(row++, role.label(), button, null);
+        }
+        JButton reset = Widgets.button("Reset colors");
+        reset.setEnabled(!settings.colors.isEmpty());
+        reset.addActionListener(event -> {
+            if (
+                Widgets.confirm(
+                    this,
+                    "Reset colors",
+                    "Use the colors of the " +
+                        settings.colorBase.label().toLowerCase(java.util.Locale.ROOT) +
+                        " theme again?",
+                    "Reset",
+                    "Cancel"
+                )
+            ) {
+                settings.colors.clear();
+                showColors();
+                onChange.run();
+            }
+        });
+        addColorRow(row, null, reset, null);
+        customColors.revalidate();
+        customColors.repaint();
+    }
+
+    private void addColorRow(int row, String label, JComponent control, String tooltip) {
+        int top = row == 0 ? 6 : 4;
+        if (label != null) {
+            GridBagConstraints labelAt = new GridBagConstraints();
+            labelAt.gridx = 0;
+            labelAt.gridy = row;
+            labelAt.anchor = GridBagConstraints.LINE_START;
+            labelAt.insets = new Insets(top, 0, 0, 12);
+            JLabel title = new JLabel(label);
+            title.setLabelFor(control);
+            title.setToolTipText(tooltip);
+            customColors.add(title, labelAt);
+        }
+        GridBagConstraints controlAt = new GridBagConstraints();
+        controlAt.gridx = 1;
+        controlAt.gridy = row;
+        controlAt.weightx = 1;
+        controlAt.anchor = GridBagConstraints.LINE_START;
+        controlAt.insets = new Insets(label == null ? 8 : top, 0, 0, 0);
+        control.setToolTipText(tooltip);
+        customColors.add(control, controlAt);
+    }
+
+    /** An option of the row above, under its control. */
+    private static void addOption(JPanel grid, int row, JComponent control, String tooltip) {
+        GridBagConstraints at = new GridBagConstraints();
+        at.gridx = 1;
+        at.gridy = row;
+        at.weightx = 1;
+        at.fill = GridBagConstraints.HORIZONTAL;
+        at.anchor = GridBagConstraints.LINE_START;
+        at.insets = new Insets(4, 0, 0, 0);
+        control.setToolTipText(tooltip);
+        JPanel cell = new JPanel(new FitWidth());
+        cell.setOpaque(false);
+        cell.add(control);
+        grid.add(cell, at);
     }
 
     /** A group title across both columns, like the section titles of the Rules tab. */

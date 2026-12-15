@@ -310,7 +310,7 @@ final class TemplatePreview extends JPanel {
     void render() {
         renderTimer.stop();
         MessageData data = sample.data();
-        Palette palette = host.palette(settings.theme);
+        Palette palette = host.palette(settings);
         Font mono = host.editorFont().get();
         Font ui = host.displayFont().get();
         try {

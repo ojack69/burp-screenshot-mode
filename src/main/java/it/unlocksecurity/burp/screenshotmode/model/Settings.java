@@ -1,7 +1,9 @@
 package it.unlocksecurity.burp.screenshotmode.model;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +52,10 @@ public final class Settings {
     public boolean showResponseInfo = true;
     /** The capture palette: Swing has no CSS theme to inherit, so it is selectable. */
     public ThemeMode theme = ThemeMode.AUTO;
+    /** The theme a custom one starts from, light or dark: its backgrounds, borders and the colors not set. */
+    public ThemeMode colorBase = ThemeMode.LIGHT;
+    /** The colors a custom theme sets, as "#rrggbb"; only meaningful when {@link #theme} is custom. */
+    public Map<ColorRole, String> colors = new EnumMap<>(ColorRole.class);
     /** Raw or Pretty, like the tabs of Burp's message editor. */
     public ViewMode view = ViewMode.RAW;
     public UrlMode url = UrlMode.FULL;
@@ -100,7 +106,8 @@ public final class Settings {
             heightMode != other.heightMode || (heightMode == HeightMode.PIXEL && heightPixels != other.heightPixels),
             textSizeMode != other.textSizeMode || (textSizeMode == TextSizeMode.CUSTOM && textSize != other.textSize),
             scale != other.scale,
-            theme != other.theme,
+            theme != other.theme ||
+                (theme == ThemeMode.CUSTOM && (colorBase != other.colorBase || !colors.equals(other.colors))),
             url != other.url,
             lineNumbers != other.lineNumbers,
             view != other.view,
@@ -124,6 +131,9 @@ public final class Settings {
         textSize = other.textSize;
         scale = other.scale;
         theme = other.theme;
+        colorBase = other.colorBase;
+        colors = new EnumMap<>(ColorRole.class);
+        colors.putAll(other.colors);
         url = other.url;
         lineNumbers = other.lineNumbers;
         view = other.view;

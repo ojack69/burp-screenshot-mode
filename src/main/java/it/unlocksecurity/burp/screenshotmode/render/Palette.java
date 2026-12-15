@@ -1,6 +1,9 @@
 package it.unlocksecurity.burp.screenshotmode.render;
 
+import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import java.awt.Color;
+import java.util.Map;
+import java.util.function.BiFunction;
 
 /** Colors of the captured content, which must look the same whatever Burp's look and feel paints around it. */
 public record Palette(
@@ -34,7 +37,10 @@ public record Palette(
     /** Opaque redactions and the box of replaced text: clearly a redaction on this background. */
     Color redaction,
     /** Replaced text on its {@link #redaction} box, with at least 4.5:1 contrast. */
-    Color redactionText
+    Color redactionText,
+    Color headerValue,
+    /** Body text that no syntax color covers. */
+    Color body
 ) {
     public static final Palette DARK = new Palette(
         new Color(0x23252b),
@@ -64,7 +70,9 @@ public record Palette(
         new Color(0xf07178),
         new Color(0x18191d),
         new Color(0x808080),
-        new Color(0x000000)
+        new Color(0x000000),
+        new Color(0xe6e8ec),
+        new Color(0xe6e8ec)
     );
 
     public static final Palette LIGHT = new Palette(
@@ -95,7 +103,9 @@ public record Palette(
         new Color(0xcf222e),
         new Color(0xe4e6ea),
         new Color(0x000000),
-        new Color(0xffffff)
+        new Color(0xffffff),
+        new Color(0x1f2328),
+        new Color(0x1f2328)
     );
 
     /** The WCAG 2 contrast ratio of two colors, from 1 to 21: text needs 4.5 (AA), graphics 3. */
@@ -124,6 +134,8 @@ public record Palette(
             case STATUS_CODE -> forStatus(tokenText);
             case STATUS_TEXT -> statusText;
             case HEADER_NAME -> headerName;
+            case HEADER_VALUE -> headerValue;
+            case BODY -> body;
             case KEY -> key;
             case STRING -> string;
             case NUMBER -> number;
@@ -132,6 +144,62 @@ public record Palette(
             case ATTRIBUTE -> attribute;
             case PUNCTUATION -> punctuation;
             case COMMENT -> comment;
+        };
+    }
+
+    /** This palette with the colors of {@code colors} in place of its own: one status code color for every status. */
+    public Palette with(Map<ColorRole, Color> colors) {
+        BiFunction<ColorRole, Color, Color> pick = colors::getOrDefault;
+        Color status = colors.get(ColorRole.STATUS_CODE);
+        return new Palette(
+            background,
+            headerBackground,
+            border,
+            text,
+            muted,
+            codeBackground,
+            sni,
+            selection,
+            pick.apply(ColorRole.METHOD, method),
+            pick.apply(ColorRole.PATH, path),
+            pick.apply(ColorRole.VERSION, version),
+            pick.apply(ColorRole.HEADER_NAME, headerName),
+            pick.apply(ColorRole.STATUS_TEXT, statusText),
+            pick.apply(ColorRole.KEY, key),
+            pick.apply(ColorRole.STRING, string),
+            pick.apply(ColorRole.NUMBER, number),
+            pick.apply(ColorRole.KEYWORD, keyword),
+            tag,
+            attribute,
+            punctuation,
+            comment,
+            status == null ? status2xx : status,
+            status == null ? status3xx : status,
+            status == null ? status4xx : status,
+            status == null ? status5xx : status,
+            canvas,
+            redaction,
+            redactionText,
+            pick.apply(ColorRole.HEADER_VALUE, headerValue),
+            pick.apply(ColorRole.BODY, body)
+        );
+    }
+
+    /** The color this palette gives {@code role}: for the status code, its color for a 2xx status. */
+    public Color color(ColorRole role) {
+        return switch (role) {
+            case METHOD -> method;
+            case PATH -> path;
+            case VERSION -> version;
+            case STATUS_CODE -> status2xx;
+            case STATUS_TEXT -> statusText;
+            case HEADER_NAME -> headerName;
+            case HEADER_VALUE -> headerValue;
+            case BODY -> body;
+            case KEY -> key;
+            case STRING -> string;
+            case NUMBER -> number;
+            case KEYWORD -> keyword;
         };
     }
 

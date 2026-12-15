@@ -16,6 +16,9 @@ public final class HttpSyntax {
         STATUS_CODE,
         STATUS_TEXT,
         HEADER_NAME,
+        HEADER_VALUE,
+        /** The whole body, under the tokens of its syntax. */
+        BODY,
         KEY,
         STRING,
         NUMBER,
@@ -58,6 +61,10 @@ public final class HttpSyntax {
             int colon = text.indexOf(':', position);
             if (colon > position && colon < end) {
                 tokens.add(new Token(position, colon, TokenType.HEADER_NAME));
+                int value = Scan.skipBlanks(text, colon + 1);
+                if (value < end) {
+                    tokens.add(new Token(value, end, TokenType.HEADER_VALUE));
+                }
                 if (text.substring(position, colon).trim().equalsIgnoreCase("content-type")) {
                     contentType = text
                         .substring(colon + 1, end)
@@ -69,6 +76,8 @@ public final class HttpSyntax {
         }
 
         if (position < text.length()) {
+            // First, so the body's own tokens paint over it.
+            tokens.add(new Token(position, text.length(), TokenType.BODY));
             tokenizeBody(text, position, contentType, tokens);
         }
         return tokens;

@@ -559,7 +559,7 @@ final class ScreenshotDialog extends JDialog {
     private void render() {
         renderTimer.stop();
         Settings settings = state.settings;
-        Palette palette = host.palette(settings.theme);
+        Palette palette = host.palette(settings);
         try {
             content.render(
                 data,

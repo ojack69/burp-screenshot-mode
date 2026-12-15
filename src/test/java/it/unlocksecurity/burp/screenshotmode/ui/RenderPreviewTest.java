@@ -3,6 +3,7 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
@@ -192,6 +193,32 @@ class RenderPreviewTest {
         BufferedImage image = render(settings, Palette.DARK, 1100, 700);
         assertTrue(hasVariation(image));
         ImageCapture.save(image, output("pretty-dark.png"));
+    }
+
+    @Test
+    void rendersCustomColors() throws Exception {
+        Settings settings = sampleSettings();
+        settings.theme = ThemeMode.CUSTOM;
+        settings.colorBase = ThemeMode.DARK;
+        settings.colors.put(ColorRole.METHOD, "#ff5555");
+        settings.colors.put(ColorRole.HEADER_NAME, "#8be9fd");
+        settings.colors.put(ColorRole.HEADER_VALUE, "#f1fa8c");
+        settings.colors.put(ColorRole.BODY, "#ffb86c");
+        Palette palette = Palette.DARK.with(
+            java.util.Map.of(
+                ColorRole.METHOD,
+                new java.awt.Color(0xff5555),
+                ColorRole.HEADER_NAME,
+                new java.awt.Color(0x8be9fd),
+                ColorRole.HEADER_VALUE,
+                new java.awt.Color(0xf1fa8c),
+                ColorRole.BODY,
+                new java.awt.Color(0xffb86c)
+            )
+        );
+        BufferedImage image = render(settings, palette, 1100, 520);
+        assertTrue(hasVariation(image));
+        ImageCapture.save(image, output("custom-colors.png"));
     }
 
     @Test

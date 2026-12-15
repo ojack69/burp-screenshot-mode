@@ -59,12 +59,28 @@ class SettingsTest {
         settings.textSizeMode = TextSizeMode.CUSTOM;
         settings.redactions.add(named("Kept", "k"));
         assertEquals(9, settings.appearanceChanges(parent));
+        settings.colors.put(ColorRole.METHOD, "#ff0000");
+        settings.colorBase = ThemeMode.DARK;
+        assertEquals(9, settings.appearanceChanges(parent), "custom colors not shown are no change");
+        parent.theme = ThemeMode.CUSTOM;
+        settings.theme = ThemeMode.CUSTOM;
+        assertEquals(9, settings.appearanceChanges(parent), "the theme is the same, its colors are not");
+        settings.colorBase = ThemeMode.LIGHT;
+        settings.colors.clear();
+        assertEquals(8, settings.appearanceChanges(parent));
+        settings.colors.put(ColorRole.METHOD, "#ff0000");
+        parent.theme = ThemeMode.AUTO;
 
         settings.copyAppearance(parent);
         assertEquals(0, settings.appearanceChanges(parent));
         assertEquals(1, settings.redactions.size(), "rules are not appearance");
         assertEquals(MessageMode.BOTH, settings.messages);
         assertTrue(settings.lineNumbers);
+        assertTrue(settings.colors.isEmpty());
+        parent.colors.put(ColorRole.KEY, "#00ff00");
+        settings.copyAppearance(parent);
+        parent.colors.clear();
+        assertEquals("#00ff00", settings.colors.get(ColorRole.KEY), "a copy of the colors");
         assertEquals(Settings.DEFAULT_SCALE, settings.scale);
         assertEquals(TextSizeMode.BURP, settings.textSizeMode);
     }

@@ -47,6 +47,37 @@ class HttpSyntaxTest {
     }
 
     @Test
+    void tokenizesHeaderValuesAndTheBodyUnderItsSyntax() {
+        String text = "GET / HTTP/1.1\nHost:   example.com\nEmpty:\n\n{\"a\": 1}";
+        List<HttpSyntax.Token> tokens = HttpSyntax.tokenize(text, true);
+        Map<String, HttpSyntax.TokenType> byText = tokens(text, true);
+        assertEquals(HttpSyntax.TokenType.HEADER_VALUE, byText.get("example.com"), "without the spaces before it");
+        assertTrue(
+            tokens.stream().noneMatch(t -> t.type() == HttpSyntax.TokenType.HEADER_VALUE && t.from() == t.to()),
+            "no value, no token"
+        );
+        int body = text.indexOf('{');
+        int bodyToken = -1;
+        for (int i = 0; i < tokens.size(); i++) {
+            if (tokens.get(i).type() == HttpSyntax.TokenType.BODY) {
+                assertEquals(body, tokens.get(i).from());
+                assertEquals(text.length(), tokens.get(i).to());
+                bodyToken = i;
+            }
+        }
+        assertTrue(bodyToken >= 0, "a body token");
+        for (int i = 0; i < bodyToken; i++) {
+            assertTrue(tokens.get(i).to() <= body, "before the body's own tokens, which paint over it");
+        }
+        assertTrue(
+            HttpSyntax.tokenize("GET / HTTP/1.1\nA: b\n\n", true)
+                .stream()
+                .noneMatch(t -> t.type() == HttpSyntax.TokenType.BODY),
+            "no body, no token"
+        );
+    }
+
+    @Test
     void tokensStayInsideTheText() {
         String text = "GET / HTTP/1.1\nA: b\n\n<<<>>\"\n{";
         List<HttpSyntax.Token> tokens = HttpSyntax.tokenize(text, true);

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
+import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderVisibility;
@@ -356,6 +357,47 @@ class TemplateCodecTest {
         assertFalse(hidden.lineNumbers);
         String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", hidden)), "t1"));
         assertFalse(decodeSettings(encoded).lineNumbers, "round trip");
+    }
+
+    @Test
+    void readsTheCustomColors() {
+        Settings settings = decodeSettings(
+            v3(
+                V3_SETTINGS.replace(
+                    "\"showResponseInfo\": true",
+                    "\"showResponseInfo\": true, \"theme\": \"custom\", \"colors\": {\"base\": \"dark\", " +
+                        "\"method\": \"#FF0000\", \"body\": \"00ff00\", \"key\": \"red\", \"tag\": \"#0000ff\", " +
+                        "\"string\": 42}"
+                )
+            )
+        );
+        assertEquals(ThemeMode.CUSTOM, settings.theme);
+        assertEquals(ThemeMode.DARK, settings.colorBase);
+        assertEquals(Map.of(ColorRole.METHOD, "#ff0000", ColorRole.BODY, "#00ff00"), settings.colors);
+
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        Settings decoded = decodeSettings(encoded);
+        assertEquals(ThemeMode.DARK, decoded.colorBase, "round trip");
+        assertEquals(settings.colors, decoded.colors, "round trip");
+
+        Settings light = settings.copy();
+        light.theme = ThemeMode.LIGHT;
+        Settings plain = light.copy();
+        plain.colors.clear();
+        plain.colorBase = ThemeMode.LIGHT;
+        assertTrue(TemplateCodec.sameSettings(light, plain), "only stored with the custom theme");
+
+        for (String base : List.of("\"auto\"", "\"custom\"", "\"neon\"", "1")) {
+            Settings odd = decodeSettings(
+                v3(
+                    V3_SETTINGS.replace(
+                        "\"showResponseInfo\": true",
+                        "\"showResponseInfo\": true, \"theme\": \"custom\", \"colors\": {\"base\": " + base + "}"
+                    )
+                )
+            );
+            assertEquals(ThemeMode.LIGHT, odd.colorBase, base);
+        }
     }
 
     @Test

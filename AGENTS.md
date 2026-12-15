@@ -156,7 +156,11 @@ is not rendered at all, so its rules report nothing):
 and indentation) →
 `HeaderFilter.filter` (hides the headers `HeaderVisibility` hides in that message) →
 `RuleEngine.apply` (highlights + redactions → `Decorated` text + spans) →
-`HttpSyntax.tokenize` → `MessagePane`/`MessageView` paint it with a `Palette`.
+`HttpSyntax.tokenize` → `MessagePane`/`MessageView` paint it with a `Palette`, from `Host.palette(Settings)`: the theme's,
+or for the Custom theme its base (`Settings.colorBase`, light or dark) with the colors of `Settings.colors` over it
+(`Palette.with`, by `model.ColorRole`; stored in templates only with the Custom theme). Tokens are painted in order,
+later ones over earlier: a `BODY` token spans the whole body before its syntax tokens, and `HEADER_VALUE` the value of
+each header line.
 Rules (`model.Rule`, the base of `HighlightRule` and `RedactionRule`) are of two `RuleType`s: a header rule matches
 the value (for highlights, the whole line) of named headers in both messages, found by a linear scan of the header
 lines; a pattern rule matches its regex or literal in each of its `targets`. `Rule.appliesTo` decides which rules run
@@ -241,7 +245,7 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 `storage.BuiltInTemplates` at every start, so each release ships its own: edit the default hidden headers and rules
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
-(`theme`, `view`, `url`, `height`, `text`, `scale`, `messages`, `lineNumbers`, `basedOn`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
+(`theme`, `colors`, `view`, `url`, `height`, `text`, `scale`, `messages`, `lineNumbers`, `basedOn`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
 none, with the stored headers taken as the template's own. Any schema change must keep loading the templates users already saved
 or exported: bump `VERSION` with a migration when needed, and keep the migration chain working (covered by
 `TemplateCodecTest`). Templates saved before version 3 have their exact copies of the old default redactions replaced

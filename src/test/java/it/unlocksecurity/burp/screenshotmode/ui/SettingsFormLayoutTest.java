@@ -3,6 +3,7 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
 import java.awt.Component;
 import java.awt.Container;
@@ -16,11 +17,8 @@ class SettingsFormLayoutTest {
 
     @Test
     void wrapsAppearanceOptionsInTheNarrowestSidebar() throws Exception {
-        SettingsForm form = new SettingsForm(
-            BuiltInTemplates.defaults(),
-            () -> {},
-            new Font(Font.MONOSPACED, Font.PLAIN, 12)
-        );
+        Settings settings = BuiltInTemplates.defaults();
+        SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
         form.tabs().setSelectedIndex(SettingsForm.APPEARANCE);
         // The screenshot window's sidebar can be dragged down to 300 px.
         form.setSize(300, 900);
@@ -56,7 +54,11 @@ class SettingsFormLayoutTest {
 
     private static void collect(Container container, List<AbstractButton> buttons) {
         for (Component component : container.getComponents()) {
-            if (component instanceof AbstractButton button && button.getText() != null && !button.getText().isEmpty()) {
+            if (!component.isVisible()) {
+                continue;
+            } else if (
+                component instanceof AbstractButton button && button.getText() != null && !button.getText().isEmpty()
+            ) {
                 buttons.add(button);
             } else if (component instanceof Container child) {
                 collect(child, buttons);
