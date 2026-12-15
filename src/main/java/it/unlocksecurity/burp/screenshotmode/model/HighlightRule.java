@@ -10,6 +10,11 @@ public final class HighlightRule extends Rule {
 
     public String color = DEFAULT_COLOR;
     public HighlightMode mode = HighlightMode.HIGHLIGHT;
+    /**
+     * {@link RuleType#PATTERN} only: highlight only this match of the pattern in each part, counted from 1, as found
+     * from a selection; 0 highlights every match.
+     */
+    public int occurrence = 0;
 
     public static HighlightRule create(String pattern, RuleTarget target, MatchMode matchMode) {
         HighlightRule rule = new HighlightRule();
@@ -32,6 +37,7 @@ public final class HighlightRule extends Rule {
         copyInto(copy);
         copy.color = color;
         copy.mode = mode;
+        copy.occurrence = occurrence;
         return copy;
     }
 }

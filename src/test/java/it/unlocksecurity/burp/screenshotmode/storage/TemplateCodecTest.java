@@ -681,4 +681,30 @@ class TemplateCodecTest {
         assertEquals(null, unknown.basedOn);
         assertTrue(unknown.headers.groups.isEmpty());
     }
+
+    private static String encodeOne(Settings settings) {
+        Template template = Template.create("Mine", settings);
+        return TemplateCodec.encode(new StoredData(new java.util.ArrayList<>(List.of(template)), template.id));
+    }
+
+    @Test
+    void readsTheOccurrenceOfAHighlightAndEveryMatchWithout() {
+        Settings settings = BuiltInTemplates.defaults().copy();
+        HighlightRule rule = HighlightRule.create("id", RuleTarget.REQUEST, MatchMode.STRING);
+        rule.occurrence = 3;
+        settings.highlights.add(rule);
+        String encoded = encodeOne(settings);
+        assertEquals(3, decodeSettings(encoded).highlights.getLast().occurrence);
+
+        Settings every = settings.copy();
+        every.highlights.getLast().occurrence = 0;
+        assertFalse(TemplateCodec.sameSettings(settings, every), "the occurrence is stored");
+        assertFalse(encodeOne(every).contains("occurrence"), "nothing stored for every match");
+        assertEquals(0, decodeSettings(encodeOne(every)).highlights.getLast().occurrence);
+        assertEquals(
+            0,
+            decodeSettings(encoded.replace("\"occurrence\": 3", "\"occurrence\": -1")).highlights.getLast().occurrence,
+            "not a number above 0"
+        );
+    }
 }

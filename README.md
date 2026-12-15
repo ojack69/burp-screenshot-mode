@@ -27,7 +27,8 @@ No external tools, no manual cropping and blurring.
 - **Safe by default**: the built-in *Defaults* template redacts credentials, cookies, API keys, passwords, tokens and
   JWTs, even in the URL. Each rule shows how many times it matched, and Copy and Save ask first if a redaction fails.
 - **Hide noisy headers** from a catalog of about 150 common ones, one by one or a whole group at a time.
-- **Right-click** in the preview to redact, highlight or hide what's under the pointer.
+- **Right-click** in the preview to redact, highlight or hide what's under the pointer, or highlight just the
+  one occurrence you selected.
 - **Report-ready size**: A4, Letter, fit to content or a custom width and height, at 1×, 2× or 3×, in a light or dark
   theme, with Burp's text size or your own.
 - **Show only what matters**: the request, the response or both; the full URL, the path only or no URL bar; line

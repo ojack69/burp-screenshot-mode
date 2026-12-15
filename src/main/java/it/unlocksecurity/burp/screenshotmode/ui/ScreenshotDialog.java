@@ -151,7 +151,9 @@ final class ScreenshotDialog extends JDialog {
         // Text components bind Copy themselves, so a window-level key binding would never fire: dispatch it first.
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(copyShortcut);
 
-        content.setSelectionListener((action, text, target) -> form.onSelectionAction(action, text, target));
+        content.setSelectionListener((action, text, target, occurrence) ->
+            form.onSelectionAction(action, text, target, occurrence)
+        );
         content.setSplitRatio(state.splitRatio);
         content.setSplitRatioListener(ratio -> state.splitRatio = ratio);
         content.setErrorListener(host.logError());

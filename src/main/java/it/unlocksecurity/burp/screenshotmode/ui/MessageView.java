@@ -52,11 +52,17 @@ final class MessageView extends JTextPane {
 
     private final float lineSpacing;
     private String text = "";
+    private Decorated decorated = new Decorated("", List.of());
     private List<Decorated.Span> blurSpans = List.of();
     /** Blurred and covered ranges: still in the document, so never copied as they are. */
     private List<Decorated.Span> hiddenSpans = List.of();
     private List<Rectangle2D> blurRects;
     private int blurRectsWidth = -1;
+
+    /** What was last rendered, with the text the rules matched. */
+    Decorated decorated() {
+        return decorated;
+    }
 
     MessageView() {
         this(LINE_SPACING);
@@ -140,6 +146,7 @@ final class MessageView extends JTextPane {
     }
 
     void render(Decorated decorated, List<HttpSyntax.Token> tokens, Palette palette, Font font) {
+        this.decorated = decorated;
         text = decorated.text();
         DefaultStyledDocument document = new DefaultStyledDocument();
         try {

@@ -1,10 +1,13 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
+import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.HeaderFilter;
 import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
+import it.unlocksecurity.burp.screenshotmode.render.RuleEngine;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -31,6 +34,8 @@ final class MessagePane extends JPanel {
     enum SelectionAction {
         /** On the selected text. */
         HIGHLIGHT("Highlight", false),
+        /** Only where it is selected, when the selected text shows more than once. */
+        HIGHLIGHT_OCCURRENCE("Highlight this occurrence", false),
         REDACT("Redact", false),
         /** On the header line under the pointer. */
         HIDE_HEADER("Hide header", true),
@@ -47,8 +52,12 @@ final class MessagePane extends JPanel {
     }
 
     interface SelectionListener {
-        /** @param text the selected text, or the header name for the actions on a header */
-        void onSelectionAction(SelectionAction action, String text, RuleTarget target);
+        /**
+         * @param text       the selected text, or the header name for the actions on a header
+         * @param occurrence for {@link SelectionAction#HIGHLIGHT_OCCURRENCE}, which match of the text is selected,
+         *     counted from 1; 0 for the other actions
+         */
+        void onSelectionAction(SelectionAction action, String text, RuleTarget target, int occurrence);
     }
 
     private static final int TITLE_INSET = 12;
@@ -62,7 +71,7 @@ final class MessagePane extends JPanel {
     /** Instead of the text when there is no message at all, such as a request that got no response. */
     private final JLabel missing = new JLabel();
     private final JPanel missingPanel = new JPanel(new BorderLayout());
-    private SelectionListener selectionListener = (action, text, target) -> {};
+    private SelectionListener selectionListener = (action, text, target, occurrence) -> {};
     private boolean scrollbarVisible;
 
     MessagePane(String titleText, RuleTarget target) {
@@ -275,22 +284,37 @@ final class MessagePane extends JPanel {
         }
         String selected = view.getSelectedText();
         String header = target == RuleTarget.URL ? null : headerAt(view.getText(), view.viewToModel2D(e.getPoint()));
+        int occurrence = selected == null || selected.isEmpty() ? 0 : occurrence(view, selected, target);
         JPopupMenu menu = new JPopupMenu();
         for (SelectionAction action : SelectionAction.values()) {
             String text = action.onHeader ? header : selected;
             if (text == null || text.isEmpty()) {
                 continue;
             }
+            int number = action == SelectionAction.HIGHLIGHT_OCCURRENCE ? occurrence : 0;
+            if (action == SelectionAction.HIGHLIGHT_OCCURRENCE && occurrence == 0) {
+                continue;
+            }
             if (action == SelectionAction.HIDE_HEADER && menu.getComponentCount() > 0) {
                 menu.addSeparator();
             }
             JMenuItem item = new JMenuItem(action.label);
-            item.addActionListener(event -> listener.onSelectionAction(action, text, target));
+            item.addActionListener(event -> listener.onSelectionAction(action, text, target, number));
             menu.add(item);
         }
         if (menu.getComponentCount() > 0) {
             menu.show(view, e.getX(), e.getY());
         }
+    }
+
+    /**
+     * Which match of the selected text the selection is, in the text the rules see, counted from 1; 0 when it is not a
+     * match there: replacement text, or text that starts inside an earlier match.
+     */
+    static int occurrence(MessageView view, String selected, RuleTarget target) {
+        Decorated decorated = view.decorated();
+        HighlightRule rule = HighlightRule.create(selected, target, MatchMode.STRING);
+        return RuleEngine.occurrenceAt(decorated.source(), rule, decorated.sourceOffset(view.getSelectionStart()));
     }
 
     /** The name of the header on the line at {@code offset}, or {@code null} if that line is not a header. */

@@ -178,6 +178,9 @@ public final class TemplateCodec {
             JsonObject json = encodeRule(rule, rule.useCaptureGroups ? rule.selectedGroups : null);
             json.addProperty("mode", rule.mode.id());
             json.addProperty("color", rule.color);
+            if (rule.occurrence > 0) {
+                json.addProperty("occurrence", rule.occurrence);
+            }
             highlights.add(json);
         }
         object.add("highlights", highlights);
@@ -487,6 +490,17 @@ public final class TemplateCodec {
         }
         rule.color = string(object, "color");
         rule.mode = enumValue(HighlightMode.class, object, "mode");
+        // Optional: every match when missing, or not a whole number above 0.
+        JsonElement occurrence = object.get("occurrence");
+        if (
+            occurrence != null &&
+            occurrence.isJsonPrimitive() &&
+            occurrence.getAsJsonPrimitive().isNumber() &&
+            occurrence.getAsDouble() == occurrence.getAsInt() &&
+            occurrence.getAsInt() > 0
+        ) {
+            rule.occurrence = occurrence.getAsInt();
+        }
         return rule;
     }
 

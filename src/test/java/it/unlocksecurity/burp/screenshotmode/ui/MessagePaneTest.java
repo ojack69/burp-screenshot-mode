@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
+import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
+import it.unlocksecurity.burp.screenshotmode.model.RedactionRule;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
+import it.unlocksecurity.burp.screenshotmode.render.RuleEngine;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -119,5 +123,26 @@ class MessagePaneTest {
         } catch (InvocationTargetException e) {
             throw e.getCause();
         }
+    }
+
+    @Test
+    void findsWhichOccurrenceIsSelectedInTheTextTheRulesSee() {
+        String text = "GET /?id=secret&id=1&id=2 HTTP/1.1\n";
+        RedactionRule redact = RedactionRule.create(
+            "id=secret",
+            RuleTarget.REQUEST,
+            RedactionMode.REPLACE,
+            MatchMode.STRING
+        );
+        Decorated decorated = RuleEngine.apply(text, List.of(), List.of(redact));
+        MessageView view = new MessageView();
+        view.render(decorated, List.of(), Palette.LIGHT, FONT);
+        int second = decorated.text().lastIndexOf("id");
+        view.select(second, second + 2);
+        assertEquals(3, MessagePane.occurrence(view, "id", RuleTarget.REQUEST), "the redacted one counts too");
+
+        int replacement = decorated.text().indexOf("[REDACTED]");
+        view.select(replacement, replacement + 3);
+        assertEquals(0, MessagePane.occurrence(view, "[RE", RuleTarget.REQUEST), "not in the text the rules see");
     }
 }

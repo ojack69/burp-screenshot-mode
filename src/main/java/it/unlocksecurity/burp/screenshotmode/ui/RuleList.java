@@ -263,6 +263,9 @@ final class RuleList<R extends Rule> extends JPanel {
                 }
             }
         }
+        if (rule instanceof HighlightRule highlight && rule.type == RuleType.PATTERN && highlight.occurrence > 0) {
+            parts.add("Only occurrence " + highlight.occurrence);
+        }
         parts.add(effect(rule));
         return String.join(" · ", parts);
     }
@@ -779,6 +782,16 @@ final class RuleList<R extends Rule> extends JPanel {
 
         fields.heading("Highlight");
         groupsRow.run();
+        // Only for a rule made from a selection, which found the number: it is never typed. Unticked, every match is
+        // highlighted, and ticking again while the card is open brings the number back.
+        int occurrence = rule.occurrence;
+        if (rule.type == RuleType.PATTERN && occurrence > 0) {
+            JCheckBox only = checkBox("Only occurrence " + occurrence, true, value -> {
+                rule.occurrence = value ? occurrence : 0;
+                fields.changed();
+            });
+            fields.add("Which", only);
+        }
         JComboBox<HighlightMode> mode = combo(HighlightMode.values(), rule.mode, value -> {
             rule.mode = value;
             fields.changed();

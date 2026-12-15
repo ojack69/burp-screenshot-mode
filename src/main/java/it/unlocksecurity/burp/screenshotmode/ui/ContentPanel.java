@@ -78,7 +78,7 @@ final class ContentPanel extends JPanel {
     private boolean applyingRatio;
     private DoubleConsumer splitRatioListener = ratio -> {};
     private Consumer<String> errorListener = message -> {};
-    private MessagePane.SelectionListener selectionListener = (action, text, target) -> {};
+    private MessagePane.SelectionListener selectionListener = (action, text, target, occurrence) -> {};
     /** What each rule did in the last render, keyed by the rule object itself. */
     private final Map<Object, RuleStatus> ruleStatuses = new IdentityHashMap<>();
     private boolean prettyFailed;

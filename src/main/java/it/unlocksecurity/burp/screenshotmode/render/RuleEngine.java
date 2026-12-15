@@ -102,7 +102,7 @@ public final class RuleEngine {
             Decorated.Kind kind =
                 rule.mode == HighlightMode.RECTANGLE ? Decorated.Kind.RECTANGLE : Decorated.Kind.HIGHLIGHT;
             Color color = parseColor(rule.color, Color.YELLOW);
-            Found found = find(text, rule, true);
+            Found found = only(find(text, rule, true), rule);
             statuses.accept(rule, status(found, rule));
             for (Match match : found.matches()) {
                 // A header rule highlights the whole line, whatever groups its pattern has.
@@ -189,7 +189,17 @@ public final class RuleEngine {
             spans.add(new Decorated.Span(segment.displayFrom(), segment.displayTo(), Decorated.Kind.REPLACED, null));
         }
         spans.sort(Comparator.comparingInt(Decorated.Span::from).thenComparingInt(Decorated.Span::to));
-        return new Decorated(display.toString(), List.copyOf(spans));
+        List<Decorated.Edit> edits = segments
+            .stream()
+            .map(segment ->
+                new Decorated.Edit(
+                    segment.displayFrom(),
+                    segment.displayTo(),
+                    segment.sourceTo() - segment.sourceFrom()
+                )
+            )
+            .toList();
+        return new Decorated(display.toString(), List.copyOf(spans), text, edits);
     }
 
     /** Maps a source offset to a display offset; offsets inside a replaced range snap to its edges. */
@@ -205,6 +215,32 @@ public final class RuleEngine {
             }
         }
         return display;
+    }
+
+    /** The one match a highlight of a single occurrence keeps, if there are that many; every match otherwise. */
+    private static Found only(Found found, HighlightRule rule) {
+        if (rule.type != RuleType.PATTERN || rule.occurrence <= 0) {
+            return found;
+        }
+        List<Match> matches = found.matches();
+        return new Found(
+            matches.size() >= rule.occurrence ? List.of(matches.get(rule.occurrence - 1)) : List.of(),
+            found.problem()
+        );
+    }
+
+    /**
+     * Which match of a pattern rule starts at {@code offset} of {@code text}, counted from 1; 0 if none does, as when
+     * an earlier match overlaps it.
+     */
+    public static int occurrenceAt(String text, Rule rule, int offset) {
+        List<Match> matches = findMatches(text, rule).matches();
+        for (int i = 0; i < matches.size() && matches.get(i).from() <= offset; i++) {
+            if (matches.get(i).from() == offset) {
+                return i + 1;
+            }
+        }
+        return 0;
     }
 
     /** What a rule applies to in a match: the whole match, or only the chosen capture groups that took part in it. */

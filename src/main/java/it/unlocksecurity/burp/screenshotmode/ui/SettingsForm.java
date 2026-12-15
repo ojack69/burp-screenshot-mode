@@ -256,9 +256,14 @@ final class SettingsForm extends JPanel {
      * The actions of the preview's right-click menu. New rules go first, like the ones added with +, and open; when a
      * rule already redacts or highlights the header, that rule is shown instead of adding a duplicate.
      */
-    void onSelectionAction(MessagePane.SelectionAction action, String selected, RuleTarget target) {
+    void onSelectionAction(MessagePane.SelectionAction action, String selected, RuleTarget target, int occurrence) {
         switch (action) {
             case HIGHLIGHT -> highlightList.addFirst(HighlightRule.create(selected, target, MatchMode.STRING), false);
+            case HIGHLIGHT_OCCURRENCE -> {
+                HighlightRule rule = HighlightRule.create(selected, target, MatchMode.STRING);
+                rule.occurrence = occurrence;
+                highlightList.addFirst(rule, false);
+            }
             case REDACT -> redactionList.addFirst(
                 RedactionRule.create(selected, target, RedactionMode.REPLACE, MatchMode.STRING),
                 false

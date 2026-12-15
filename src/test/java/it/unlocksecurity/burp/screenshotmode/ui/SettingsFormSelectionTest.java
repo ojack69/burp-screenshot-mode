@@ -28,7 +28,7 @@ class SettingsFormSelectionTest {
 
     @Test
     void addsARuleForTheSelectionFirstAndOpen() {
-        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "admin", RuleTarget.RESPONSE);
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "admin", RuleTarget.RESPONSE, 0);
         HighlightRule rule = settings.highlights.getFirst();
         assertEquals("admin", rule.regex);
         assertEquals(MatchMode.STRING, rule.matchMode);
@@ -37,14 +37,14 @@ class SettingsFormSelectionTest {
         assertEquals(1, changes);
 
         int count = settings.redactions.size();
-        form.onSelectionAction(MessagePane.SelectionAction.REDACT, "secret", RuleTarget.URL);
+        form.onSelectionAction(MessagePane.SelectionAction.REDACT, "secret", RuleTarget.URL, 0);
         assertEquals(count + 1, settings.redactions.size());
         assertEquals("secret", settings.redactions.getFirst().regex);
     }
 
     @Test
     void hidesAHeader() {
-        form.onSelectionAction(MessagePane.SelectionAction.HIDE_HEADER, "X-Backend", RuleTarget.REQUEST);
+        form.onSelectionAction(MessagePane.SelectionAction.HIDE_HEADER, "X-Backend", RuleTarget.REQUEST, 0);
         assertTrue(settings.headers.hides("X-Backend", RuleTarget.REQUEST, HeaderCatalogFile.bundled()));
         assertEquals(1, changes);
     }
@@ -52,7 +52,7 @@ class SettingsFormSelectionTest {
     @Test
     void showsTheRuleThatAlreadyRedactsAHeader() {
         int count = settings.redactions.size();
-        form.onSelectionAction(MessagePane.SelectionAction.REDACT_HEADER, "User-Agent", RuleTarget.REQUEST);
+        form.onSelectionAction(MessagePane.SelectionAction.REDACT_HEADER, "User-Agent", RuleTarget.REQUEST, 0);
         assertEquals(count, settings.redactions.size(), "no duplicate");
         assertEquals(SettingsForm.RULES, form.tabs().getSelectedIndex());
         RedactionRule existing = settings.redactions
@@ -62,7 +62,18 @@ class SettingsFormSelectionTest {
             .orElseThrow();
         assertTrue(form.redactionList().row(existing).isExpanded());
 
-        form.onSelectionAction(MessagePane.SelectionAction.REDACT_HEADER, "X-Backend", RuleTarget.REQUEST);
+        form.onSelectionAction(MessagePane.SelectionAction.REDACT_HEADER, "X-Backend", RuleTarget.REQUEST, 0);
         assertEquals(List.of("X-Backend"), settings.redactions.getFirst().headers);
+    }
+
+    @Test
+    void highlightsTheSelectedOccurrence() {
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_OCCURRENCE, "id", RuleTarget.REQUEST, 2);
+        HighlightRule rule = settings.highlights.getFirst();
+        assertEquals("id", rule.regex);
+        assertEquals(MatchMode.STRING, rule.matchMode);
+        assertEquals(2, rule.occurrence);
+        assertTrue(form.highlightList().row(rule).isExpanded());
+        assertTrue(RuleList.summary(rule).contains("Only occurrence 2"));
     }
 }

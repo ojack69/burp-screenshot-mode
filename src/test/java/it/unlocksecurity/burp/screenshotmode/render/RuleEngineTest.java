@@ -435,4 +435,53 @@ class RuleEngineTest {
         assertEquals(Color.BLACK, RuleEngine.parseColor("red", Color.BLACK));
         assertEquals("#12ab34", RuleEngine.toHex(new Color(0x12ab34)));
     }
+
+    @Test
+    void highlightsOnlyTheChosenOccurrence() {
+        String text = "id=1&id=2&id=3";
+        HighlightRule rule = highlight("id", MatchMode.STRING);
+        rule.occurrence = 2;
+        Map<Object, RuleStatus> statuses = new IdentityHashMap<>();
+        Decorated result = RuleEngine.apply(text, List.of(rule), List.of(), statuses::put);
+        assertEquals(1, result.spans().size());
+        assertEquals(text.indexOf("id=2"), result.spans().getFirst().from());
+        assertEquals(1, statuses.get(rule).matches());
+
+        rule.occurrence = 4;
+        result = RuleEngine.apply(text, List.of(rule), List.of(), statuses::put);
+        assertTrue(result.spans().isEmpty());
+        assertEquals(0, statuses.get(rule).matches(), "no fourth one: says it matched nothing");
+    }
+
+    @Test
+    void countsOccurrencesInTheTextBeforeRedactions() {
+        String text = "token=abc; token=def";
+        HighlightRule rule = highlight("token", MatchMode.STRING);
+        rule.occurrence = 2;
+        RedactionRule redact = RedactionRule.create(
+            "token=abc",
+            RuleTarget.REQUEST,
+            RedactionMode.REPLACE,
+            MatchMode.STRING
+        );
+        Decorated result = RuleEngine.apply(text, List.of(rule), List.of(redact));
+        assertEquals("[REDACTED]; token=def", result.text());
+        assertEquals("token", slice(result, result.spans(Decorated.Kind.HIGHLIGHT).getFirst()));
+    }
+
+    @Test
+    void findsWhichOccurrenceStartsAtAnOffset() {
+        String text = "aaa id id";
+        assertEquals(2, RuleEngine.occurrenceAt(text, highlight("id", MatchMode.STRING), text.lastIndexOf("id")));
+        assertEquals(1, RuleEngine.occurrenceAt(text, highlight("id", MatchMode.STRING), text.indexOf("id")));
+        assertEquals(0, RuleEngine.occurrenceAt(text, highlight("id", MatchMode.STRING), 0), "not a match there");
+        assertEquals(0, RuleEngine.occurrenceAt(text, highlight("aa", MatchMode.STRING), 1), "inside an earlier match");
+    }
+
+    @Test
+    void headerRulesIgnoreTheOccurrence() {
+        HighlightRule rule = HighlightRule.forHeaders(List.of("Host", "Accept"));
+        rule.occurrence = 2;
+        assertEquals(2, RuleEngine.apply(MESSAGE, List.of(rule), List.of()).spans().size());
+    }
 }

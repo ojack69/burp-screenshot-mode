@@ -160,7 +160,10 @@ and indentation) →
 Rules (`model.Rule`, the base of `HighlightRule` and `RedactionRule`) are of two `RuleType`s: a header rule matches
 the value (for highlights, the whole line) of named headers in both messages, found by a linear scan of the header
 lines; a pattern rule matches its regex or literal in each of its `targets`. `Rule.appliesTo` decides which rules run
-on each part, off rules included.
+on each part, off rules included. A pattern highlight can keep a single match per part (`HighlightRule.occurrence`, counted from 1, 0 for all,
+stored only when set): the preview's "Highlight this occurrence" finds it from the selection, never typed, by mapping
+the selection back to the text the rules matched (`Decorated.source` and `sourceOffset`, which follow replace
+redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card shows it as "Only occurrence N".
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
 syntax colors, hidden when it has nothing to show (a response without a request has no path). The screenshot window tells the
 form what the message has (`SettingsForm.setMessageParts`): without a request, Messages shows Response and is disabled,
