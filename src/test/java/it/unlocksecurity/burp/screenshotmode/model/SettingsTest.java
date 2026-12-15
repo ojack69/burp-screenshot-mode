@@ -56,21 +56,22 @@ class SettingsTest {
         settings.scale = 3;
         settings.textSize = 9;
         settings.defaultPort = false;
-        assertEquals(9, settings.appearanceChanges(parent), "a size not used is no change");
+        settings.fontFamily = "Mono";
+        assertEquals(10, settings.appearanceChanges(parent), "a size not used is no change");
         settings.textSizeMode = TextSizeMode.CUSTOM;
         settings.redactions.add(named("Kept", "k"));
-        assertEquals(10, settings.appearanceChanges(parent));
+        assertEquals(11, settings.appearanceChanges(parent));
         settings.url = UrlMode.PATH;
-        assertEquals(10, settings.appearanceChanges(parent), "the port of a full URL not shown is no change");
+        assertEquals(11, settings.appearanceChanges(parent), "the port of a full URL not shown is no change");
         settings.colors.put(ColorRole.METHOD, "#ff0000");
         settings.colorBase = ThemeMode.DARK;
-        assertEquals(10, settings.appearanceChanges(parent), "custom colors not shown are no change");
+        assertEquals(11, settings.appearanceChanges(parent), "custom colors not shown are no change");
         parent.theme = ThemeMode.CUSTOM;
         settings.theme = ThemeMode.CUSTOM;
-        assertEquals(10, settings.appearanceChanges(parent), "the theme is the same, its colors are not");
+        assertEquals(11, settings.appearanceChanges(parent), "the theme is the same, its colors are not");
         settings.colorBase = ThemeMode.LIGHT;
         settings.colors.clear();
-        assertEquals(9, settings.appearanceChanges(parent));
+        assertEquals(10, settings.appearanceChanges(parent));
         settings.colors.put(ColorRole.METHOD, "#ff0000");
         parent.theme = ThemeMode.AUTO;
 
@@ -80,6 +81,7 @@ class SettingsTest {
         assertEquals(MessageMode.BOTH, settings.messages);
         assertTrue(settings.lineNumbers);
         assertTrue(settings.defaultPort);
+        assertEquals(null, settings.fontFamily);
         assertTrue(settings.colors.isEmpty());
         parent.colors.put(ColorRole.KEY, "#00ff00");
         settings.copyAppearance(parent);

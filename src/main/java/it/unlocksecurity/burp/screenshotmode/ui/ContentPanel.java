@@ -268,6 +268,7 @@ final class ContentPanel extends JPanel {
             mono = burpMono.deriveFont((float) settings.textSize);
             ui = burpUi.deriveFont(burpUi.getSize2D() * ratio);
         }
+        mono = Fonts.in(settings.fontFamily, mono);
         setBorder(BorderFactory.createLineBorder(palette.border()));
         setBackground(palette.background());
         ruleStatuses.clear();

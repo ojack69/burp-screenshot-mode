@@ -44,6 +44,8 @@ public final class Settings {
     public TextSizeMode textSizeMode = TextSizeMode.BURP;
     /** The size of the messages' text in points; only meaningful when {@link #textSizeMode} is custom. */
     public int textSize = DEFAULT_TEXT_SIZE;
+    /** The font family of the messages, or {@code null} for Burp's editor font. */
+    public String fontFamily;
     /** Image pixels per pixel on screen: one of {@link #SCALES}. */
     public int scale = DEFAULT_SCALE;
     public List<HighlightRule> highlights = new ArrayList<>();
@@ -107,6 +109,7 @@ public final class Settings {
             !Objects.equals(maxContentWidth(), other.maxContentWidth()) || widthMode != other.widthMode,
             heightMode != other.heightMode || (heightMode == HeightMode.PIXEL && heightPixels != other.heightPixels),
             textSizeMode != other.textSizeMode || (textSizeMode == TextSizeMode.CUSTOM && textSize != other.textSize),
+            !Objects.equals(fontFamily, other.fontFamily),
             scale != other.scale,
             theme != other.theme ||
                 (theme == ThemeMode.CUSTOM && (colorBase != other.colorBase || !colors.equals(other.colors))),
@@ -131,6 +134,7 @@ public final class Settings {
         heightPixels = other.heightPixels;
         textSizeMode = other.textSizeMode;
         textSize = other.textSize;
+        fontFamily = other.fontFamily;
         scale = other.scale;
         theme = other.theme;
         colorBase = other.colorBase;

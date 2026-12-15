@@ -730,6 +730,7 @@ final class SettingsForm extends JPanel {
             false
         );
 
+        addRow(grid, row++, "Font", fontControl(), "Font of the request and response text", false);
         addRow(
             grid,
             row++,
@@ -1082,6 +1083,57 @@ final class SettingsForm extends JPanel {
             }
         });
         return row;
+    }
+
+    /**
+     * Burp's editor font or an installed monospaced font, each shown in itself. A font the template names but this
+     * computer doesn't have stays a choice, said to be missing, and the screenshot uses Burp's editor font meanwhile.
+     */
+    private JComponent fontControl() {
+        List<String> families = new ArrayList<>();
+        // "" for Burp's editor font: a combo box can't select null.
+        families.add("");
+        families.addAll(Fonts.monospaced());
+        if (settings.fontFamily != null && !families.contains(settings.fontFamily)) {
+            families.add(settings.fontFamily);
+        }
+        JComboBox<String> combo = new JComboBox<>(families.toArray(String[]::new));
+        combo.setSelectedItem(settings.fontFamily == null ? "" : settings.fontFamily);
+        combo.setMaximumRowCount(16);
+        combo.setRenderer(
+            new javax.swing.DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                    javax.swing.JList<?> list,
+                    Object value,
+                    int index,
+                    boolean isSelected,
+                    boolean cellHasFocus
+                ) {
+                    super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                    Font base = list.getFont();
+                    if (value == null || value.equals("")) {
+                        setText("Burp's editor font");
+                        setFont(base);
+                    } else if (!Fonts.isInstalled((String) value)) {
+                        setText(value + " (not installed)");
+                        setFont(base);
+                    } else {
+                        setText((String) value);
+                        setFont(Fonts.in((String) value, base));
+                    }
+                    return this;
+                }
+            }
+        );
+        combo.addActionListener(event -> {
+            String chosen = "".equals(combo.getSelectedItem()) ? null : (String) combo.getSelectedItem();
+            if (!java.util.Objects.equals(chosen, settings.fontFamily)) {
+                settings.fontFamily = chosen;
+                onChange.run();
+            }
+        });
+        return combo;
     }
 
     private JComponent textSizeControl() {

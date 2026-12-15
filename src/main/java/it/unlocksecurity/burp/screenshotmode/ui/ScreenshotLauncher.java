@@ -29,6 +29,7 @@ public final class ScreenshotLauncher {
     public ScreenshotLauncher(Host host, TemplateStore store) {
         this.host = host;
         this.store = store;
+        Fonts.findInBackground();
     }
 
     /**

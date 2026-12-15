@@ -433,6 +433,22 @@ class ContentPanelTest {
     }
 
     @Test
+    void showsTheMessagesInTheChosenFont() throws Throwable {
+        Settings settings = new Settings();
+        settings.fontFamily = "No Such Font 4242";
+        ContentPanel missing = rendered("https://x/", settings);
+        assertEquals(FONT, viewOf(missing.requestPane()).getFont(), "a font not installed falls back to Burp's");
+
+        org.junit.jupiter.api.Assumptions.assumeFalse(Fonts.monospaced().isEmpty(), "no monospaced font installed");
+        settings.fontFamily = Fonts.monospaced().getFirst();
+        ContentPanel chosen = rendered("https://x/", settings);
+        for (java.awt.Component view : List.of(viewOf(chosen.requestPane()), chosen.urlView())) {
+            assertEquals(settings.fontFamily, view.getFont().getFamily());
+            assertEquals(FONT.getSize2D(), view.getFont().getSize2D(), "at Burp's size");
+        }
+    }
+
+    @Test
     void findsTheDefaultPort() {
         assertEquals("19-23", range(ContentPanel.defaultPortRange("https://example.com:443/a")));
         assertEquals("18-21", range(ContentPanel.defaultPortRange("http://example.com:80?q")));

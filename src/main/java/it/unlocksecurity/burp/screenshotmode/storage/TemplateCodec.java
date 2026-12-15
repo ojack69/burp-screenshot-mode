@@ -172,6 +172,9 @@ public final class TemplateCodec {
             text.addProperty("size", settings.textSize);
         }
         object.add("text", text);
+        if (settings.fontFamily != null) {
+            object.addProperty("font", settings.fontFamily);
+        }
         object.addProperty("scale", settings.scale);
 
         JsonArray highlights = new JsonArray();
@@ -360,6 +363,9 @@ public final class TemplateCodec {
         settings.url =
             url != null && isString(url) ? lenientEnum(UrlMode.class, url.getAsString(), UrlMode.FULL) : UrlMode.FULL;
         settings.defaultPort = optionalBoolean(object, "defaultPort", true);
+        JsonElement font = object.get("font");
+        settings.fontFamily =
+            font != null && isString(font) && !font.getAsString().isBlank() ? font.getAsString().strip() : null;
         settings.lineNumbers = optionalBoolean(object, "lineNumbers", true);
         return settings;
     }

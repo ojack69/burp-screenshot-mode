@@ -401,6 +401,23 @@ class TemplateCodecTest {
     }
 
     @Test
+    void readsTheFontAndFollowsBurpWithout() {
+        assertEquals(null, decodeSettings(v3(V3_SETTINGS)).fontFamily, "saved before the setting existed");
+        for (String none : List.of("\"\"", "\"  \"", "42", "null")) {
+            Settings settings = decodeSettings(
+                v3(V3_SETTINGS.replace("\"showResponseInfo\": true", "\"showResponseInfo\": true, \"font\": " + none))
+            );
+            assertEquals(null, settings.fontFamily, none);
+        }
+        Settings chosen = decodeSettings(
+            v3(V3_SETTINGS.replace("\"showResponseInfo\": true", "\"showResponseInfo\": true, \"font\": \"Fira Code\""))
+        );
+        assertEquals("Fira Code", chosen.fontFamily);
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", chosen)), "t1"));
+        assertEquals("Fira Code", decodeSettings(encoded).fontFamily, "round trip");
+    }
+
+    @Test
     void readsTheDefaultPortAndShowsItWithout() {
         assertTrue(decodeSettings(v3(V3_SETTINGS)).defaultPort, "saved before the setting existed");
         Settings hidden = decodeSettings(
