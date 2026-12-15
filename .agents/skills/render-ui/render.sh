@@ -15,7 +15,9 @@ if [[ ! -f $burp ]]; then
 fi
 
 (cd "$repo" && ./gradlew compileJava processResources -q)
-gson=$(find ~/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson -name 'gson-*.jar' ! -name '*sources*' | sort | tail -1)
+# The Gson the build declares: the cache can hold older ones, which lack classes the project uses.
+gson_version=$(sed -n 's/.*"com\.google\.code\.gson:gson:\([^"]*\)".*/\1/p' "$repo/build.gradle.kts")
+gson=$(find ~/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/"$gson_version" -name "gson-$gson_version.jar" | head -1)
 cp="$repo/build/classes/java/main:$repo/build/resources/main:$gson:$burp"
 classes=$(mktemp -d)
 mkdir -p "$out"
