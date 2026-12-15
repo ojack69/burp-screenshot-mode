@@ -295,6 +295,12 @@ final class ContentPanel extends JPanel {
         if (settings.url == UrlMode.PATH) {
             // Cut after the rules ran, so only already redacted text can show: rules match the same in both modes.
             decoratedUrl = decoratedUrl.from(pathStart(decoratedUrl.text()));
+        } else if (!settings.defaultPort) {
+            // Also after the rules, which see the URL with its port whatever the screenshot shows.
+            int[] port = defaultPortRange(decoratedUrl.text());
+            if (port != null) {
+                decoratedUrl = decoratedUrl.without(port[0], port[1]);
+            }
         }
         // An empty bar says nothing: a response without a request has no path, and maybe no URL at all.
         urlHeader.setVisible(
@@ -457,6 +463,29 @@ final class ContentPanel extends JPanel {
             }
         }
         return url.length();
+    }
+
+    /**
+     * Where the port of a URL is, colon included, when it is its scheme's default (443 for https, 80 for http), as
+     * {@code {start, end}}; {@code null} when the URL has no port or another one.
+     */
+    static int[] defaultPortRange(String url) {
+        int scheme = url.indexOf("://");
+        if (scheme < 0) {
+            return null;
+        }
+        String defaultPort = switch (url.substring(0, scheme).toLowerCase(Locale.ROOT)) {
+            case "https" -> "443";
+            case "http" -> "80";
+            default -> null;
+        };
+        int end = pathStart(url);
+        int colon = url.lastIndexOf(':', end - 1);
+        // An IPv6 host has colons of its own, inside its brackets.
+        if (defaultPort == null || colon <= scheme + 3 || url.lastIndexOf(']', end - 1) > colon) {
+            return null;
+        }
+        return url.substring(colon + 1, end).equals(defaultPort) ? new int[] { colon, end } : null;
     }
 
     /** Applies the highlight and redaction rules meant for {@code target}, recording what each one did. */

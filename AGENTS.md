@@ -169,7 +169,9 @@ stored only when set): the preview's "Highlight this occurrence" finds it from t
 the selection back to the text the rules matched (`Decorated.source` and `sourceOffset`, which follow replace
 redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card shows it as "Only occurrence N".
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
-syntax colors, hidden when it has nothing to show (a response without a request has no path). The screenshot window tells the
+syntax colors, hidden when it has nothing to show (a response without a request has no path). Path only and the full URL without its
+default port (`Settings.defaultPort`, `ContentPanel.defaultPortRange`: `:443` on https, `:80` on http) are cut
+after the rules ran (`Decorated.from`, `Decorated.without`), so rules match the same URL whatever the bar shows. The screenshot window tells the
 form what the message has (`SettingsForm.setMessageParts`): without a request, Messages shows Response and is disabled,
 with Layout; the URL bar choice is disabled only without any URL, since Full URL still shows the service. `RuleEngine.apply` also reports a `RuleStatus` per rule (matches, invalid regex, stopped early), which
 `ContentPanel` collects by rule identity: the screenshot window shows it on each rule's line in `ui.RuleList` and
@@ -245,7 +247,7 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 `storage.BuiltInTemplates` at every start, so each release ships its own: edit the default hidden headers and rules
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
-(`theme`, `colors`, `view`, `url`, `height`, `text`, `scale`, `messages`, `lineNumbers`, `basedOn`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
+(`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `scale`, `messages`, `lineNumbers`, `basedOn`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
 none, with the stored headers taken as the template's own. Any schema change must keep loading the templates users already saved
 or exported: bump `VERSION` with a migration when needed, and keep the migration chain working (covered by
 `TemplateCodecTest`). Templates saved before version 3 have their exact copies of the old default redactions replaced

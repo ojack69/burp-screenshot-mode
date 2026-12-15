@@ -401,6 +401,23 @@ class TemplateCodecTest {
     }
 
     @Test
+    void readsTheDefaultPortAndShowsItWithout() {
+        assertTrue(decodeSettings(v3(V3_SETTINGS)).defaultPort, "saved before the setting existed");
+        Settings hidden = decodeSettings(
+            v3(V3_SETTINGS.replace("\"showResponseInfo\": true", "\"showResponseInfo\": true, \"defaultPort\": false"))
+        );
+        assertFalse(hidden.defaultPort);
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", hidden)), "t1"));
+        assertFalse(decodeSettings(encoded).defaultPort, "round trip");
+
+        Settings path = hidden.copy();
+        path.url = UrlMode.PATH;
+        Settings shown = path.copy();
+        shown.defaultPort = true;
+        assertTrue(TemplateCodec.sameSettings(path, shown), "only stored with the full URL");
+    }
+
+    @Test
     void metadataTogglesDefaultWhenMissingInV2() {
         Settings settings = decodeSettings(
             v2(

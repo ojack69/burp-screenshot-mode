@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
+import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
 import java.awt.Component;
 import java.awt.Container;
@@ -18,6 +19,8 @@ class SettingsFormLayoutTest {
     @Test
     void wrapsAppearanceOptionsInTheNarrowestSidebar() throws Exception {
         Settings settings = BuiltInTemplates.defaults();
+        // With the full URL, which has an option of its own.
+        settings.url = UrlMode.FULL;
         SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
         form.tabs().setSelectedIndex(SettingsForm.APPEARANCE);
         // The screenshot window's sidebar can be dragged down to 300 px.
@@ -27,6 +30,7 @@ class SettingsFormLayoutTest {
         List<AbstractButton> options = new ArrayList<>();
         collect(appearance, options);
         assertTrue(options.size() > 10, "found the options");
+        assertTrue(options.stream().anyMatch(option -> option.getText().equals("Show port")), "with the full URL");
         for (AbstractButton option : options) {
             assertTrue(WrapLayoutTest.inView(option, appearance), option.getText() + " in view");
         }

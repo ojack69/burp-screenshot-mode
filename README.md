@@ -31,8 +31,8 @@ No external tools, no manual cropping and blurring.
   one occurrence you selected.
 - **Report-ready size**: A4, Letter, fit to content or a custom width and height, at 1×, 2× or 3×, in a light or dark
   theme or your own colors, with Burp's text size or your own.
-- **Show only what matters**: the request, the response or both; the full URL, the path only or no URL bar; line
-  numbers, timestamp and response time.
+- **Show only what matters**: the request, the response or both; the full URL, with or without its default port, the
+  path only or no URL bar; line numbers, timestamp and response time.
 - **Templates** to reuse your settings: pick a default, share them as JSON, start from the built-in *Defaults* or
   *Empty*.
 - **Undo and redo** every change.

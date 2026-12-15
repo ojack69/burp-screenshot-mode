@@ -108,6 +108,7 @@ final class SettingsForm extends JPanel {
     private final JButton restoreAppearance = Widgets.button("Restore defaults");
     private SegmentedControl<UrlMode> urlBar;
     private JLabel urlBarLabel;
+    private JCheckBox defaultPort;
     /** The colors of the custom theme, under the theme. */
     private JPanel customColors;
     private SegmentedControl<MessageMode> messages;
@@ -224,6 +225,7 @@ final class SettingsForm extends JPanel {
               ? "A response without a request has no path: Path only shows no URL bar"
               : null;
         enable(messageHasUrl, urlTooltip, urlBar, urlBarLabel);
+        defaultPort.setEnabled(messageHasUrl);
 
         // Only shown, never stored: settings.messages keeps the template's choice for the next message.
         messages.setValue(messageHasRequest ? settings.messages : MessageMode.RESPONSE);
@@ -787,9 +789,18 @@ final class SettingsForm extends JPanel {
         addHeading(grid, row++, "Content");
         urlBar = Widgets.segmented(UrlMode.values(), settings.url, value -> {
             settings.url = value;
+            showDefaultPort();
             onChange.run();
         });
         urlBarLabel = addRow(grid, row++, "URL bar", urlBar, null, true);
+        defaultPort = new JCheckBox("Show port", settings.defaultPort);
+        defaultPort.setOpaque(false);
+        defaultPort.addActionListener(event -> {
+            settings.defaultPort = defaultPort.isSelected();
+            onChange.run();
+        });
+        addOption(grid, row++, defaultPort, "Shows :443 on https and :80 on http; other ports are always shown");
+        showDefaultPort();
 
         messages = Widgets.segmented(MessageMode.values(), settings.messages, value -> {
             settings.messages = value;
@@ -921,6 +932,13 @@ final class SettingsForm extends JPanel {
         controlAt.insets = new Insets(label == null ? 8 : top, 0, 0, 0);
         control.setToolTipText(tooltip);
         customColors.add(control, controlAt);
+    }
+
+    /** The default port option belongs to the full URL: under it, and only with it. */
+    private void showDefaultPort() {
+        Container cell = defaultPort.getParent();
+        cell.setVisible(settings.url == UrlMode.FULL);
+        cell.getParent().revalidate();
     }
 
     /** An option of the row above, under its control. */

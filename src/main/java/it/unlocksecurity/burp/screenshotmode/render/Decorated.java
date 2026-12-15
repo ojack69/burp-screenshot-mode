@@ -42,6 +42,24 @@ public record Decorated(String text, List<Span> spans, String source, List<Edit>
         return new Decorated(text.substring(start), shifted, source, cut(0, start));
     }
 
+    /**
+     * The text without the characters from {@code start} to {@code end}, with the spans after them shifted back and
+     * the ones over them cut, dropped when nothing of them is left.
+     */
+    public Decorated without(int start, int end) {
+        int removed = end - start;
+        List<Span> shifted = spans
+            .stream()
+            .map(span -> {
+                int from = span.from() <= start ? span.from() : Math.max(start, span.from() - removed);
+                int to = span.to() <= start ? span.to() : Math.max(start, span.to() - removed);
+                return new Span(from, to, span.kind(), span.color());
+            })
+            .filter(span -> span.to() > span.from())
+            .toList();
+        return new Decorated(text.substring(0, start) + text.substring(end), shifted, source, cut(start, end));
+    }
+
     public List<Span> spans(Kind kind) {
         return spans
             .stream()

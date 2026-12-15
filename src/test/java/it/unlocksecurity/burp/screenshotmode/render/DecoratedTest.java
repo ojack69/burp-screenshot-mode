@@ -36,10 +36,16 @@ class DecoratedTest {
     }
 
     @Test
-    void mapsAfterACut() {
-        String source = "https://example.com/x?k=secret&y=x";
+    void mapsAfterCuts() {
+        String source = "https://example.com:443/x?k=secret&y=x";
         Decorated decorated = replaced(source, "secret", "#");
-        Decorated path = decorated.from(decorated.text().indexOf("/x"));
+        int port = source.indexOf(":443");
+        Decorated noPort = decorated.without(port, port + 4);
+        assertEquals("https://example.com/x?k=#&y=x", noPort.text());
+        assertEquals(source.indexOf("&y"), noPort.sourceOffset(noPort.text().indexOf("&y")));
+        assertEquals(source.indexOf("/x"), noPort.sourceOffset(port), "where the port was");
+
+        Decorated path = noPort.from(noPort.text().indexOf("/x"));
         assertEquals("/x?k=#&y=x", path.text());
         assertEquals(source.indexOf("/x"), path.sourceOffset(0));
         assertEquals(source.indexOf("&y"), path.sourceOffset(path.text().indexOf("&y")));

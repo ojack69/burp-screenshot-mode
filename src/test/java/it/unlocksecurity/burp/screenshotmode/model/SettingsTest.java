@@ -55,19 +55,22 @@ class SettingsTest {
         settings.lineNumbers = false;
         settings.scale = 3;
         settings.textSize = 9;
-        assertEquals(8, settings.appearanceChanges(parent), "a size not used is no change");
+        settings.defaultPort = false;
+        assertEquals(9, settings.appearanceChanges(parent), "a size not used is no change");
         settings.textSizeMode = TextSizeMode.CUSTOM;
         settings.redactions.add(named("Kept", "k"));
-        assertEquals(9, settings.appearanceChanges(parent));
+        assertEquals(10, settings.appearanceChanges(parent));
+        settings.url = UrlMode.PATH;
+        assertEquals(10, settings.appearanceChanges(parent), "the port of a full URL not shown is no change");
         settings.colors.put(ColorRole.METHOD, "#ff0000");
         settings.colorBase = ThemeMode.DARK;
-        assertEquals(9, settings.appearanceChanges(parent), "custom colors not shown are no change");
+        assertEquals(10, settings.appearanceChanges(parent), "custom colors not shown are no change");
         parent.theme = ThemeMode.CUSTOM;
         settings.theme = ThemeMode.CUSTOM;
-        assertEquals(9, settings.appearanceChanges(parent), "the theme is the same, its colors are not");
+        assertEquals(10, settings.appearanceChanges(parent), "the theme is the same, its colors are not");
         settings.colorBase = ThemeMode.LIGHT;
         settings.colors.clear();
-        assertEquals(8, settings.appearanceChanges(parent));
+        assertEquals(9, settings.appearanceChanges(parent));
         settings.colors.put(ColorRole.METHOD, "#ff0000");
         parent.theme = ThemeMode.AUTO;
 
@@ -76,6 +79,7 @@ class SettingsTest {
         assertEquals(1, settings.redactions.size(), "rules are not appearance");
         assertEquals(MessageMode.BOTH, settings.messages);
         assertTrue(settings.lineNumbers);
+        assertTrue(settings.defaultPort);
         assertTrue(settings.colors.isEmpty());
         parent.colors.put(ColorRole.KEY, "#00ff00");
         settings.copyAppearance(parent);

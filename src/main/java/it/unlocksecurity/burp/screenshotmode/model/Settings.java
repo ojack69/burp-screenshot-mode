@@ -59,6 +59,8 @@ public final class Settings {
     /** Raw or Pretty, like the tabs of Burp's message editor. */
     public ViewMode view = ViewMode.RAW;
     public UrlMode url = UrlMode.FULL;
+    /** Whether the full URL shows the scheme's default port (443 for https, 80 for http); other ports always show. */
+    public boolean defaultPort = true;
     /** Numbers beside the lines of the messages. */
     public boolean lineNumbers = true;
 
@@ -108,7 +110,7 @@ public final class Settings {
             scale != other.scale,
             theme != other.theme ||
                 (theme == ThemeMode.CUSTOM && (colorBase != other.colorBase || !colors.equals(other.colors))),
-            url != other.url,
+            url != other.url || (url == UrlMode.FULL && defaultPort != other.defaultPort),
             lineNumbers != other.lineNumbers,
             view != other.view,
             showTimestamp != other.showTimestamp,
@@ -135,6 +137,7 @@ public final class Settings {
         colors = new EnumMap<>(ColorRole.class);
         colors.putAll(other.colors);
         url = other.url;
+        defaultPort = other.defaultPort;
         lineNumbers = other.lineNumbers;
         view = other.view;
         showTimestamp = other.showTimestamp;

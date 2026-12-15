@@ -196,7 +196,7 @@ class RenderPreviewTest {
     }
 
     @Test
-    void rendersCustomColors() throws Exception {
+    void rendersCustomColorsWithoutTheDefaultPort() throws Exception {
         Settings settings = sampleSettings();
         settings.theme = ThemeMode.CUSTOM;
         settings.colorBase = ThemeMode.DARK;
@@ -204,6 +204,7 @@ class RenderPreviewTest {
         settings.colors.put(ColorRole.HEADER_NAME, "#8be9fd");
         settings.colors.put(ColorRole.HEADER_VALUE, "#f1fa8c");
         settings.colors.put(ColorRole.BODY, "#ffb86c");
+        settings.defaultPort = false;
         Palette palette = Palette.DARK.with(
             java.util.Map.of(
                 ColorRole.METHOD,

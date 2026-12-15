@@ -432,6 +432,47 @@ class ContentPanelTest {
         assertEquals(0, ContentPanel.pathStart("/relative"));
     }
 
+    @Test
+    void findsTheDefaultPort() {
+        assertEquals("19-23", range(ContentPanel.defaultPortRange("https://example.com:443/a")));
+        assertEquals("18-21", range(ContentPanel.defaultPortRange("http://example.com:80?q")));
+        assertEquals("19-23", range(ContentPanel.defaultPortRange("HTTPS://example.com:443")));
+        assertEquals("13-17", range(ContentPanel.defaultPortRange("https://[::1]:443/")));
+        assertEquals("none", range(ContentPanel.defaultPortRange("https://example.com:80/")), "not https's");
+        assertEquals("none", range(ContentPanel.defaultPortRange("https://example.com:8443/")));
+        assertEquals("none", range(ContentPanel.defaultPortRange("https://example.com/a:443")), "in the path");
+        assertEquals("none", range(ContentPanel.defaultPortRange("https://[::443]/")), "inside an IPv6 host");
+        assertEquals("none", range(ContentPanel.defaultPortRange("https://example.com")));
+        assertEquals("none", range(ContentPanel.defaultPortRange("/relative")));
+    }
+
+    private static String range(int[] range) {
+        return range == null ? "none" : range[0] + "-" + range[1];
+    }
+
+    @Test
+    void hidesTheDefaultPortOfTheFullUrl() throws Throwable {
+        Settings settings = new Settings();
+        assertEquals("https://x:443/a", renderedUrl("https://x:443/a", settings));
+        settings.defaultPort = false;
+        assertEquals("https://x/a", renderedUrl("https://x:443/a", settings));
+        assertEquals("https://x:8443/a", renderedUrl("https://x:8443/a", settings), "another port shows");
+        settings.url = UrlMode.PATH;
+        assertEquals("/a", renderedUrl("https://x:443/a", settings));
+    }
+
+    @Test
+    void hidesTheDefaultPortAfterTheRules() throws Throwable {
+        Settings settings = new Settings();
+        settings.defaultPort = false;
+        RedactionRule rule = RedactionRule.create("secret", RuleTarget.URL, RedactionMode.REPLACE, MatchMode.STRING);
+        rule.replacementText = "X";
+        settings.redactions.add(rule);
+        MessageView url = rendered("https://x:443/secret", settings).urlView();
+        assertEquals("https://x/X", url.text());
+        assertEquals("https://x/X", url.copyText(0, url.text().length()));
+    }
+
     private static void onEdt(Runnable test) throws Throwable {
         try {
             SwingUtilities.invokeAndWait(test);
