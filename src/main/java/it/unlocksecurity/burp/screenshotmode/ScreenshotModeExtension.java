@@ -2,6 +2,7 @@ package it.unlocksecurity.burp.screenshotmode;
 
 import burp.api.montoya.BurpExtension;
 import burp.api.montoya.MontoyaApi;
+import burp.api.montoya.core.Registration;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.persistence.Preferences;
 import burp.api.montoya.ui.Theme;
@@ -12,9 +13,11 @@ import burp.api.montoya.ui.settings.SettingsPanel;
 import it.unlocksecurity.burp.screenshotmode.storage.PreferenceStore;
 import it.unlocksecurity.burp.screenshotmode.storage.TemplateStore;
 import it.unlocksecurity.burp.screenshotmode.ui.Host;
+import it.unlocksecurity.burp.screenshotmode.ui.OpenShortcut;
 import it.unlocksecurity.burp.screenshotmode.ui.ScreenshotLauncher;
 import it.unlocksecurity.burp.screenshotmode.ui.TemplatesTab;
 import java.awt.Font;
+import java.util.Optional;
 import java.util.Set;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -25,7 +28,6 @@ import javax.swing.UIManager;
 public final class ScreenshotModeExtension implements BurpExtension {
 
     static final String NAME = "Screenshot Mode";
-    private static final String HOTKEY = "Ctrl+Shift+S";
 
     @Override
     public void initialize(MontoyaApi api) {
@@ -61,11 +63,14 @@ public final class ScreenshotModeExtension implements BurpExtension {
         templates.initialize();
         ScreenshotLauncher launcher = new ScreenshotLauncher(host, templates);
 
-        registerTemplatesPanel(api, new TemplatesTab(templates, host));
+        OpenShortcut shortcut = new OpenShortcut(store);
+        HotKeys hotKeys = new HotKeys(api, launcher);
+        hotKeys.register(shortcut.keys());
+        shortcut.setRegistrar(hotKeys::change);
+        registerTemplatesPanel(api, new TemplatesTab(templates, host, shortcut));
         api.userInterface().registerContextMenuItemsProvider(
             new ScreenshotContextMenu(requestResponse -> open(api, launcher, requestResponse))
         );
-        registerHotKey(api, launcher);
         api.extension().registerUnloadingHandler(() -> SwingUtilities.invokeLater(launcher::close));
 
         api.logging().logToOutput(
@@ -73,7 +78,7 @@ public final class ScreenshotModeExtension implements BurpExtension {
                 " loaded. Right-click a request and choose Extensions > " +
                 NAME +
                 " > Screenshot, or press " +
-                HOTKEY +
+                shortcut.keys() +
                 "."
         );
     }
@@ -130,23 +135,63 @@ public final class ScreenshotModeExtension implements BurpExtension {
     }
 
     /**
-     * Port of the Caido Ctrl+Shift+S shortcut, active in message editors and request tables. Burp versions
-     * predating {@link HotKey} only get it in message editors.
+     * The hotkey that opens the screenshot window, active in message editors and request tables; Burp versions
+     * predating {@link HotKey} only get it in message editors. The user can change it in the settings: Burp can't
+     * change a registered hotkey, so the old one is removed and the new one registered.
      */
-    @SuppressWarnings("deprecation")
-    private static void registerHotKey(MontoyaApi api, ScreenshotLauncher launcher) {
-        try {
-            api.userInterface().registerHotKeyHandler(HotKey.hotKey("Open " + NAME, HOTKEY), event ->
-                onHotKey(api, launcher, event)
-            );
-        } catch (Throwable e) {
+    private static final class HotKeys {
+
+        private final MontoyaApi api;
+        private final ScreenshotLauncher launcher;
+        private Registration registration;
+        private String keys;
+
+        HotKeys(MontoyaApi api, ScreenshotLauncher launcher) {
+            this.api = api;
+            this.launcher = launcher;
+        }
+
+        void register(String keys) {
             try {
-                api.userInterface().registerHotKeyHandler(HotKeyContext.HTTP_MESSAGE_EDITOR, HOTKEY, event ->
-                    onHotKey(api, launcher, event)
-                );
-            } catch (Throwable fallback) {
-                api.logging().logToError("Could not register the " + HOTKEY + " hotkey: " + fallback);
+                registration = registered(keys);
+                this.keys = keys;
+            } catch (Throwable e) {
+                api.logging().logToError("Could not register the " + keys + " hotkey: " + e);
             }
+        }
+
+        /** Puts the old hotkey back when Burp refuses the new one. */
+        Optional<String> change(String newKeys) {
+            if (registration != null) {
+                registration.deregister();
+            }
+            try {
+                registration = registered(newKeys);
+                keys = newKeys;
+                return Optional.empty();
+            } catch (Throwable e) {
+                api.logging().logToError("Could not register the " + newKeys + " hotkey: " + e);
+                registration = null;
+                if (keys != null) {
+                    register(keys);
+                }
+                return Optional.of(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            }
+        }
+
+        @SuppressWarnings("deprecation")
+        private Registration registered(String keys) {
+            try {
+                return api.userInterface().registerHotKeyHandler(HotKey.hotKey("Open " + NAME, keys), this::onHotKey);
+            } catch (Throwable e) {
+                return api
+                    .userInterface()
+                    .registerHotKeyHandler(HotKeyContext.HTTP_MESSAGE_EDITOR, keys, this::onHotKey);
+            }
+        }
+
+        private void onHotKey(HotKeyEvent event) {
+            ScreenshotModeExtension.onHotKey(api, launcher, event);
         }
     }
 

@@ -20,7 +20,8 @@ Our priorities are:
 
 ## What works today
 
-- Keyboard shortcuts for the main actions: **Ctrl+Shift+S** opens the screenshot window from a selected request,
+- Keyboard shortcuts for the main actions: **Ctrl+Shift+S** opens the screenshot window from a selected request
+  (another combination can be picked at the top of Screenshot Mode's page in Burp's settings, by pressing it),
   **⌘C** / **Ctrl+C** copies, **⌘S** / **Ctrl+S** saves (or saves the template, in the template editor), **Esc**
   closes the window, **⌘Z** / **Ctrl+Z** undoes and **⇧⌘Z** / **Ctrl+Y** redoes. In the *Rules* tab, **Enter**
   or **Space** opens and closes a rule's editor; in the *Headers* tab, **Space** shows or hides a header, and

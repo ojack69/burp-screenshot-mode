@@ -12,6 +12,7 @@ import it.unlocksecurity.burp.screenshotmode.storage.TemplateCodec;
 import it.unlocksecurity.burp.screenshotmode.storage.TemplateStore;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -21,7 +22,10 @@ import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
+import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -36,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -127,6 +132,7 @@ public final class TemplatesTab extends JPanel {
     /** Room around a column's widest value. */
     private static final int COLUMN_PADDING = 16;
     private final JButton exportButton = Widgets.button("Export…");
+    private final OpenShortcut shortcut;
     /** The editor's "Based on" choice, while a new template is being edited. */
     private JComboBox<Template> basedOn;
     private Predicate<String> confirmDiscard = this::askDiscard;
@@ -142,8 +148,13 @@ public final class TemplatesTab extends JPanel {
     };
 
     public TemplatesTab(TemplateStore store, Host host) {
+        this(store, host, new OpenShortcut(host.preferences()));
+    }
+
+    public TemplatesTab(TemplateStore store, Host host, OpenShortcut shortcut) {
         this.store = store;
         this.host = host;
+        this.shortcut = shortcut;
         setLayout(cards);
         statusTimer.setRepeats(false);
         add(buildList(), LIST);
@@ -178,13 +189,15 @@ public final class TemplatesTab extends JPanel {
     }
 
     private JComponent buildList() {
-        // No title, just how to take a screenshot. It wraps in a narrow panel, so the shortcut at the end is never
-        // cut off.
+        // No title, just how to take a screenshot, with the shortcut right below. It wraps in a narrow panel.
         JTextArea header = Widgets.wrappingHint(
             "Templates for request/response screenshots. Right-click a request anywhere in Burp and choose " +
-                "Extensions › Screenshot Mode › Screenshot, or press Ctrl+Shift+S.",
+                "Extensions › Screenshot Mode › Screenshot, or select it and press the shortcut below.",
             Integer.MAX_VALUE
         );
+        JPanel intro = new JPanel(new BorderLayout(0, 8));
+        intro.add(header, BorderLayout.NORTH);
+        intro.add(shortcutRow(), BorderLayout.CENTER);
 
         JTextField search = new JTextField(24);
         Widgets.placeholder(search, "Search templates...");
@@ -270,16 +283,16 @@ public final class TemplatesTab extends JPanel {
         );
 
         JPanel top = new JPanel(new BorderLayout(0, 6));
-        top.add(header, BorderLayout.NORTH);
+        top.add(intro, BorderLayout.NORTH);
         JPanel actions = new JPanel(new BorderLayout(0, 2));
         actions.add(toolbar, BorderLayout.NORTH);
         actions.add(builtInHint, BorderLayout.CENTER);
         top.add(actions, BorderLayout.CENTER);
         store.unreadableTemplates().ifPresent(json -> {
-            JPanel intro = new JPanel(new BorderLayout(0, 10));
-            intro.add(unreadableNotice(json), BorderLayout.NORTH);
-            intro.add(header, BorderLayout.CENTER);
-            top.add(intro, BorderLayout.NORTH);
+            JPanel notice = new JPanel(new BorderLayout(0, 10));
+            notice.add(unreadableNotice(json), BorderLayout.NORTH);
+            notice.add(intro, BorderLayout.CENTER);
+            top.add(notice, BorderLayout.NORTH);
         });
 
         JPanel panel = new JPanel(new BorderLayout(0, 10));
@@ -287,6 +300,81 @@ public final class TemplatesTab extends JPanel {
         panel.add(top, BorderLayout.NORTH);
         panel.add(tableArea(), BorderLayout.CENTER);
         panel.add(status, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    /**
+     * The shortcut that opens the screenshot window: a field that takes the key combination pressed in it, as in Burp's
+     * Hotkeys settings, and a way back to the default. Tab still moves on, and what can't be a hotkey is said in words.
+     */
+    private JComponent shortcutRow() {
+        JLabel label = new JLabel("Shortcut to open");
+        JTextField field = new JTextField(shortcut.keys(), 12);
+        field.setEditable(false);
+        label.setLabelFor(field);
+        field.getAccessibleContext().setAccessibleName("Shortcut to open Screenshot Mode");
+        field.getAccessibleContext().setAccessibleDescription("Press the new key combination to change it");
+        JButton reset = Widgets.button("Reset to " + OpenShortcut.DEFAULT);
+        JTextArea message = Widgets.wrappingHint(" ", Integer.MAX_VALUE);
+        Color muted = message.getForeground();
+        BiConsumer<String, Boolean> say = (text, error) -> {
+            message.setText(text);
+            message.setForeground(error ? Widgets.errorColor() : muted);
+            message.revalidate();
+            SwingUtilities.invokeLater(message::revalidate);
+        };
+        Runnable update = () -> {
+            field.setText(shortcut.keys());
+            reset.setEnabled(!shortcut.keys().equals(OpenShortcut.DEFAULT));
+        };
+        update.run();
+        shortcut.addListener(update);
+        Consumer<String> change = keys ->
+            shortcut
+                .change(keys)
+                .ifPresentOrElse(
+                    problem -> say.accept("Burp didn't take " + keys + ": " + problem, true),
+                    () -> say.accept("Press " + keys + " to open Screenshot Mode.", false)
+                );
+        field.addFocusListener(
+            new FocusAdapter() {
+                @Override
+                public void focusGained(FocusEvent e) {
+                    say.accept("Press the new key combination.", false);
+                }
+
+                @Override
+                public void focusLost(FocusEvent e) {
+                    say.accept(" ", false);
+                }
+            }
+        );
+        field.addKeyListener(
+            new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    OpenShortcut.Pressed pressed = OpenShortcut.keysFor(e.getKeyCode(), e.getModifiersEx());
+                    if (pressed == null) {
+                        return;
+                    }
+                    e.consume();
+                    if (pressed.problem() != null) {
+                        say.accept(pressed.problem(), true);
+                    } else {
+                        change.accept(pressed.keys());
+                    }
+                }
+            }
+        );
+        reset.addActionListener(event -> change.accept(OpenShortcut.DEFAULT));
+
+        JPanel row = new JPanel(new WrapLayout(6, 0));
+        row.add(label);
+        row.add(field);
+        row.add(reset);
+        JPanel panel = new JPanel(new BorderLayout(0, 2));
+        panel.add(row, BorderLayout.NORTH);
+        panel.add(message, BorderLayout.CENTER);
         return panel;
     }
 

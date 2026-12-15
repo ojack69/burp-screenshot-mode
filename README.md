@@ -60,7 +60,7 @@ What ends up in your report:
 ## Usage
 
 1. Right-click a request anywhere in Burp and choose **Extensions › Screenshot Mode › Screenshot**, or select it and
-   press **Ctrl+Shift+S**.
+   press **Ctrl+Shift+S** (you can change it at the top of Screenshot Mode's page in Burp's settings).
 2. Pick a template and adjust the rules, headers and appearance: the preview updates as you type.
 3. **Copy image** (**⌘C** / **Ctrl+C**) or **Save PNG…** (**⌘S** / **Ctrl+S**).
 

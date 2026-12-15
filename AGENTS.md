@@ -129,8 +129,12 @@ Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
 
 **Burp is kept at the edge.** Only the three top-level classes touch the Montoya API:
 - `ScreenshotModeExtension` wires everything: adapts Burp preferences into a `PreferenceStore`, builds a `Host`,
-  registers the templates panel (`ui.TemplatesTab`) in Burp's settings window, the context menu and the Ctrl+Shift+S
-  hotkey (each with a fallback for older Burp versions: a suite tab, a hotkey in message editors only). Burp puts a
+  registers the templates panel (`ui.TemplatesTab`) in Burp's settings window, the context menu and the hotkey that
+  opens the window (each with a fallback for older Burp versions: a suite tab, a hotkey in message editors only). The
+  hotkey is Ctrl+Shift+S unless the user picked another at the top of the templates panel: `ui.OpenShortcut` keeps it
+  under `screenshot-mode.hotkey` in Burp's format (Ctrl, optional Alt and Shift, a letter, digit or F1–F12) and asks
+  the extension to swap the registration (Burp can't change a registered hotkey: the old one is deregistered and the
+  new one registered, the old one put back if Burp refuses it), storing the keys only once Burp took them. Burp puts a
   settings panel in a scroll pane at its preferred height (on a vertical `BoxLayout` page, at `North` of the scroll
   pane's view), so `TemplatesTab` asks for what shows of the scroll pane (`Widgets.viewportFill`): the page scrolls
   only when shorter than the panel's minimum height.
