@@ -147,6 +147,33 @@ class RuleEngineTest {
     }
 
     @Test
+    void removeRedactionCutsTheTextOutAndShiftsLaterSpans() {
+        RedactionRule rule = redaction("abc\\.def", RedactionMode.REMOVE);
+        rule.replacementText = "ignored";
+        Decorated result = RuleEngine.apply(TEXT, List.of(highlight("theme", MatchMode.STRING)), List.of(rule));
+        assertEquals("Authorization: Bearer \nCookie: session=s3cr3t; theme=dark", result.text());
+        assertEquals(
+            List.of("theme"),
+            result
+                .spans()
+                .stream()
+                .map(s -> slice(result, s))
+                .toList(),
+            "nothing left to box where the text was"
+        );
+        int after = result.text().indexOf("\nCookie");
+        assertEquals(TEXT.indexOf("\nCookie"), result.sourceOffset(after), "the text after maps back to the source");
+    }
+
+    @Test
+    void removeAndReplaceThatOverlapRemoveBoth() {
+        RedactionRule remove = redaction("Bearer abc", RedactionMode.REMOVE);
+        RedactionRule replace = redaction("abc\\.def", RedactionMode.REPLACE);
+        Decorated result = RuleEngine.apply(TEXT, List.of(), List.of(remove, replace));
+        assertEquals("Authorization: \nCookie: session=s3cr3t; theme=dark", result.text(), "no part of either stays");
+    }
+
+    @Test
     void emptyReplacementFallsBackToRedacted() {
         RedactionRule rule = redaction("s3cr3t", RedactionMode.REPLACE);
         rule.replacementText = "";

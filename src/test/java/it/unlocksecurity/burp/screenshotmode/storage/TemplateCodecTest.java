@@ -360,6 +360,21 @@ class TemplateCodecTest {
     }
 
     @Test
+    void keepsRemoveRedactions() {
+        Settings settings = decodeSettings(v3(V3_SETTINGS));
+        RedactionRule rule = RedactionRule.create(
+            "secret",
+            RuleTarget.RESPONSE,
+            RedactionMode.REMOVE,
+            MatchMode.STRING
+        );
+        settings.redactions.add(rule);
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertTrue(encoded.contains("\"mode\": \"remove\""), encoded);
+        assertEquals(RedactionMode.REMOVE, decodeSettings(encoded).redactions.getLast().mode, "round trip");
+    }
+
+    @Test
     void keepsTheStyleOfNewHighlights() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
         assertEquals(HighlightMode.HIGHLIGHT, settings.newHighlightMode, "missing: the default");

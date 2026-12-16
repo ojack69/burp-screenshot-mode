@@ -843,6 +843,7 @@ final class RuleList<R extends Rule> extends JPanel {
         RedactionMode.REPLACE,
         RedactionMode.OPAQUE,
         RedactionMode.BLUR,
+        RedactionMode.REMOVE,
     };
 
     /** Name; what to match; then what to redact of a match, and with what. */

@@ -142,6 +142,7 @@ public final class RuleEngine {
                                 : rule.replacementText
                         )
                     );
+                    case REMOVE -> replacements.add(new Replacement(range.from(), range.to(), ""));
                 }
             }
         }
@@ -186,7 +187,12 @@ public final class RuleEngine {
             }
         }
         for (Segment segment : segments) {
-            spans.add(new Decorated.Span(segment.displayFrom(), segment.displayTo(), Decorated.Kind.REPLACED, null));
+            // A removal leaves nothing to box.
+            if (segment.displayTo() > segment.displayFrom()) {
+                spans.add(
+                    new Decorated.Span(segment.displayFrom(), segment.displayTo(), Decorated.Kind.REPLACED, null)
+                );
+            }
         }
         spans.sort(Comparator.comparingInt(Decorated.Span::from).thenComparingInt(Decorated.Span::to));
         List<Decorated.Edit> edits = segments

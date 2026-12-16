@@ -307,7 +307,7 @@ class RuleListTest {
         for (int i = 0; i < style.getItemCount(); i++) {
             labels.add(style.getItemAt(i).toString());
         }
-        assertEquals(List.of("Text", "Black box", "Blur"), labels);
+        assertEquals(List.of("Text", "Black box", "Blur", "Remove"), labels);
     }
 
     @Test
