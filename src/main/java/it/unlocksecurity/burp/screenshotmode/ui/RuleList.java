@@ -1,5 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
@@ -112,6 +114,7 @@ final class RuleList<R extends Rule> extends JPanel {
     private final JPanel content = new JPanel(new BorderLayout(0, 8));
     private final Map<Rule, Row> rows = new IdentityHashMap<>();
     private Map<Object, RuleStatus> statuses = null;
+    private Map<HighlightRule, Integer> decodedCounts = Map.of();
     private Runnable onDelete = () -> {};
 
     RuleList(
@@ -192,6 +195,12 @@ final class RuleList<R extends Rule> extends JPanel {
     void showStatuses(Map<Object, RuleStatus> statuses) {
         this.statuses = statuses;
         rows.values().forEach(Row::updateStatus);
+    }
+
+    /** How many values each decoding highlight that marked anything put in the pane under the messages. */
+    void showDecodedCounts(Map<HighlightRule, Integer> counts) {
+        decodedCounts = counts;
+        rows.values().forEach(row -> row.decodeStatus.run());
     }
 
     /** Opens a rule, scrolls to it and puts the focus in its first field. */
@@ -325,6 +334,17 @@ final class RuleList<R extends Rule> extends JPanel {
             parts.add("Only occurrence " + highlight.occurrence);
         }
         parts.add(effect(rule));
+        if (rule instanceof HighlightRule highlight && highlight.decodeMode != DecodeMode.OFF) {
+            parts.add(
+                highlight.decodeMode == DecodeMode.AUTO || highlight.decodeSteps.isEmpty()
+                    ? "Decode"
+                    : "Decode " +
+                          highlight.decodeSteps
+                              .stream()
+                              .map(DecodeStep::label)
+                              .collect(java.util.stream.Collectors.joining(" | "))
+            );
+        }
         return String.join(" · ", parts);
     }
 
@@ -369,6 +389,8 @@ final class RuleList<R extends Rule> extends JPanel {
         private JComponent editorPanel;
         private JComponent firstField;
         private JButton deleteButton;
+        /** Shows in the open editor what the rule decoded in the message on screen. */
+        private Runnable decodeStatus = () -> {};
 
         Row(R rule, boolean first) {
             super(new BorderLayout());
@@ -760,6 +782,20 @@ final class RuleList<R extends Rule> extends JPanel {
             onChange.run();
         }
 
+        /**
+         * How many values the rule put in the pane under the messages; {@code null} when it marked nothing to decode in
+         * the message on screen.
+         */
+        Integer decodedCount() {
+            return decodedCounts.get(row.rule);
+        }
+
+        /** Runs now and after every render, while the rule's editor is open. */
+        void onDecodedCounts(Runnable update) {
+            row.decodeStatus = update;
+            update.run();
+        }
+
         /** The field that takes the focus when the rule is revealed: what it matches, the one field to fill. */
         void focusFirst(JComponent field) {
             row.firstField = field;
@@ -890,6 +926,94 @@ final class RuleList<R extends Rule> extends JPanel {
             fields.changed();
         });
         fields.add("Lines", block);
+        decodeFields(rule, fields);
+    }
+
+    /**
+     * Whether and how the rule decodes what it marks into the pane under the messages: by itself (Auto), or with the
+     * steps chosen, in order.
+     */
+    private static void decodeFields(HighlightRule rule, RuleList<HighlightRule>.Fields fields) {
+        JPanel steps = new JPanel(WrapLayout.formRow(6, 4));
+        steps.setOpaque(false);
+        JTextArea redactions = Widgets.wrappingHint(
+            "Decoded values show as decoded: redactions don't apply to them.",
+            260
+        );
+        JTextArea nothing = Widgets.wrappingHint("Nothing to decode in this message.", 260);
+        Runnable[] rebuild = new Runnable[1];
+        JLabel[] stepsLabel = new JLabel[1];
+        JComboBox<DecodeMode> mode = combo(DecodeMode.values(), rule.decodeMode, value -> {
+            rule.decodeMode = value;
+            if (value == DecodeMode.STEPS && rule.decodeSteps.isEmpty()) {
+                // Something to start from: the commonest first layer.
+                rule.decodeSteps.add(DecodeStep.URL);
+            }
+            rebuild[0].run();
+            fields.changed();
+        });
+        mode.getAccessibleContext().setAccessibleName("Decode");
+        rebuild[0] = () -> {
+            steps.removeAll();
+            for (int i = 0; i < rule.decodeSteps.size(); i++) {
+                int index = i;
+                JComboBox<DecodeStep> step = combo(DecodeStep.values(), rule.decodeSteps.get(i), value -> {
+                    rule.decodeSteps.set(index, value);
+                    fields.changed();
+                });
+                step.getAccessibleContext().setAccessibleName("Decode step " + (i + 1));
+                JButton remove = Widgets.iconButton(Widgets.Glyph.TRASH, "Remove this step", () -> {
+                    rule.decodeSteps.remove(index);
+                    if (rule.decodeSteps.isEmpty()) {
+                        rule.decodeMode = DecodeMode.OFF;
+                        mode.setSelectedItem(DecodeMode.OFF);
+                    }
+                    rebuild[0].run();
+                    fields.changed();
+                });
+                remove.getAccessibleContext().setAccessibleName("Remove decode step " + (i + 1));
+                JPanel pair = new JPanel(WrapLayout.formRow(2, 0));
+                pair.setOpaque(false);
+                if (i > 0) {
+                    // Before the step it is piped into, so a step that wraps onto a line of its own still says so.
+                    JLabel then = new JLabel("|");
+                    then.setForeground(Widgets.mutedColor());
+                    then.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+                    pair.add(then);
+                }
+                pair.add(step);
+                pair.add(remove);
+                steps.add(pair);
+            }
+            JButton add = Widgets.button("Add step");
+            add.addActionListener(event -> {
+                rule.decodeSteps.add(DecodeStep.BASE64);
+                rebuild[0].run();
+                fields.changed();
+                // The new step's list, just before Add step: after its arrow, left of its trash button.
+                SwingUtilities.invokeLater(() -> {
+                    java.awt.Container pair = (java.awt.Container) steps.getComponent(steps.getComponentCount() - 2);
+                    pair.getComponent(pair.getComponentCount() - 2).requestFocusInWindow();
+                });
+            });
+            steps.add(add);
+            steps.setVisible(rule.decodeMode == DecodeMode.STEPS);
+            if (stepsLabel[0] != null) {
+                stepsLabel[0].setVisible(steps.isVisible());
+            }
+            redactions.setVisible(rule.decodeMode != DecodeMode.OFF);
+            steps.revalidate();
+            steps.repaint();
+        };
+        fields.add("Decode", flush(mode));
+        stepsLabel[0] = fields.add("Steps", steps);
+        rebuild[0].run();
+        fields.addUnder(redactions, 3);
+        fields.addUnder(nothing, 3);
+        fields.onDecodedCounts(() -> {
+            Integer count = fields.decodedCount();
+            nothing.setVisible(rule.decodeMode == DecodeMode.AUTO && count != null && count == 0);
+        });
     }
 
     /**

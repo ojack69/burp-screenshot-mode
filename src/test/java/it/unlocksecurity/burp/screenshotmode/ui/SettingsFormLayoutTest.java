@@ -3,6 +3,8 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
@@ -31,22 +33,32 @@ class SettingsFormLayoutTest {
         settings.url = UrlMode.FULL;
         SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
         form.tabs().setSelectedIndex(SettingsForm.APPEARANCE);
-        // The screenshot window's sidebar can be dragged down to 300 px.
-        form.setSize(300, 900);
+        // The screenshot window's sidebar can be dragged down to 300 px. Tall enough not to scroll: a scrollbar coming
+        // in narrows the rows after they wrapped, which a window lays out again and a headless test doesn't.
+        form.setSize(300, 1400);
         WrapLayoutTest.layOut(form);
         Container appearance = (Container) form.tabs().getSelectedComponent();
         List<AbstractButton> options = new ArrayList<>();
         collect(appearance, options);
         assertTrue(options.size() > 10, "found the options");
         assertTrue(options.stream().anyMatch(option -> option.getText().equals("Show port")), "with the full URL");
+        // The tab scrolls: what matters is that each option lies whole in the content it scrolls.
+        Container content = (Container) (
+            (javax.swing.JViewport) javax.swing.SwingUtilities.getAncestorOfClass(
+                javax.swing.JViewport.class,
+                options.getFirst()
+            )
+        ).getView();
         for (AbstractButton option : options) {
-            assertTrue(WrapLayoutTest.inView(option, appearance), option.getText() + " in view");
+            assertTrue(WrapLayoutTest.inView(option, content), option.getText() + " in view");
         }
     }
 
     @Test
     void wrapsTheRowsOfARuleInTheNarrowestSidebarWhereItsFieldsStart() throws Exception {
         HighlightRule pattern = HighlightRule.create("x", RuleTarget.REQUEST, MatchMode.STRING);
+        pattern.decodeMode = DecodeMode.STEPS;
+        pattern.decodeSteps = new java.util.ArrayList<>(List.of(DecodeStep.URL, DecodeStep.BASE64));
         HighlightRule footer = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP));
         RedactionRule redaction = RedactionRule.create(
             "x",
@@ -56,7 +68,11 @@ class SettingsFormLayoutTest {
         );
         Map<Rule, List<List<String>>> rows = Map.of(
             pattern,
-            List.of(List.of("Request", "Response", "URL"), List.of("Highlight style", "Highlight color")),
+            List.of(
+                List.of("Request", "Response", "URL"),
+                List.of("Highlight style", "Highlight color"),
+                List.of("Decode step 1", "Remove decode step 1", "Decode step 2", "Remove decode step 2", "Add step")
+            ),
             footer,
             List.of(List.of("Time", "Size", "Round trip"), List.of("Highlight style", "Highlight color")),
             redaction,

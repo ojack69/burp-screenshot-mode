@@ -8,6 +8,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.Direction;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
@@ -189,6 +191,16 @@ public final class TemplateCodec {
             if (rule.block) {
                 json.addProperty("block", true);
             }
+            if (rule.decodeMode != DecodeMode.OFF) {
+                JsonObject decode = new JsonObject();
+                decode.addProperty("mode", rule.decodeMode.id());
+                if (rule.decodeMode == DecodeMode.STEPS) {
+                    JsonArray steps = new JsonArray();
+                    rule.decodeSteps.forEach(step -> steps.add(step.id()));
+                    decode.add("steps", steps);
+                }
+                json.add("decode", decode);
+            }
             highlights.add(json);
         }
         object.add("highlights", highlights);
@@ -219,6 +231,9 @@ public final class TemplateCodec {
 
         object.addProperty("showTimestamp", settings.showTimestamp);
         object.addProperty("showResponseInfo", settings.showResponseInfo);
+        if (!settings.showDecoded) {
+            object.addProperty("showDecoded", false);
+        }
         object.addProperty("theme", settings.theme.id());
         if (settings.theme == ThemeMode.CUSTOM) {
             JsonObject colors = new JsonObject();
@@ -373,6 +388,7 @@ public final class TemplateCodec {
             settings.showTimestamp = optionalBoolean(object, "showTimestamp", false);
             settings.showResponseInfo = optionalBoolean(object, "showResponseInfo", true);
         }
+        settings.showDecoded = optionalBoolean(object, "showDecoded", true);
 
         JsonElement theme = object.get("theme");
         settings.theme =
@@ -590,6 +606,15 @@ public final class TemplateCodec {
         rule.color = string(object, "color");
         rule.mode = enumValue(HighlightMode.class, object, "mode");
         rule.block = optionalBoolean(object, "block", false);
+        if (object.has("decode")) {
+            JsonObject decode = asObject(object.get("decode"), "decode");
+            rule.decodeMode = enumValue(DecodeMode.class, decode, "mode");
+            if (rule.decodeMode == DecodeMode.STEPS) {
+                for (String step : stringList(decode.get("steps"), "decode.steps")) {
+                    rule.decodeSteps.add(Labeled.fromId(DecodeStep.class, step));
+                }
+            }
+        }
         // Optional: every match when missing, or not a whole number above 0.
         JsonElement occurrence = object.get("occurrence");
         if (

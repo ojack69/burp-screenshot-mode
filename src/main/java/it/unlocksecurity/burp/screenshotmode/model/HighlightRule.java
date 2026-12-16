@@ -18,6 +18,10 @@ public final class HighlightRule extends Rule {
     public int occurrence = 0;
     /** A match over several rows is marked as one block around them all, rather than row by row. */
     public boolean block = false;
+    /** Whether what the rule marks is decoded into the pane under the messages. */
+    public DecodeMode decodeMode = DecodeMode.OFF;
+    /** {@link DecodeMode#STEPS} only: the decodings applied, in order. */
+    public List<DecodeStep> decodeSteps = new ArrayList<>();
 
     public static HighlightRule create(String pattern, RuleTarget target, MatchMode matchMode) {
         HighlightRule rule = new HighlightRule();
@@ -50,6 +54,8 @@ public final class HighlightRule extends Rule {
         copy.mode = mode;
         copy.occurrence = occurrence;
         copy.block = block;
+        copy.decodeMode = decodeMode;
+        copy.decodeSteps = new ArrayList<>(decodeSteps);
         return copy;
     }
 }

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
@@ -566,6 +568,96 @@ class ContentPanelTest {
         assertEquals("87ms", trip.getText());
         assertEquals(1, content[0].ruleStatuses().get(roundTrip).matches(), "only the round trip shows");
         assertFalse(content[0].ruleStatuses().containsKey(off));
+    }
+
+    private static String b64(String text) {
+        return java.util.Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static ContentPanel renderedMessage(String request, String response, Settings settings) throws Throwable {
+        ContentPanel[] content = new ContentPanel[1];
+        onEdt(() -> {
+            content[0] = new ContentPanel();
+            MessageData data = new MessageData(
+                "key",
+                "https://x/?q=" + b64("in the url"),
+                request,
+                response,
+                0,
+                null,
+                null
+            );
+            content[0].render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.NONE);
+        });
+        return content[0];
+    }
+
+    @Test
+    void decodesWhatTheHighlightsMarkInTheScreenshotsOrderOncePerValue() throws Throwable {
+        String token = b64("user=alice");
+        Settings settings = new Settings();
+        HighlightRule pattern = HighlightRule.create("[A-Za-z0-9+/]{12,}={0,2}", RuleTarget.REQUEST, MatchMode.REGEX);
+        pattern.targets = EnumSet.of(RuleTarget.URL, RuleTarget.REQUEST, RuleTarget.RESPONSE);
+        pattern.decodeMode = DecodeMode.AUTO;
+        HighlightRule header = HighlightRule.forHeaders(List.of("X-Token"));
+        header.decodeMode = DecodeMode.STEPS;
+        header.decodeSteps = List.of(DecodeStep.BASE64);
+        settings.highlights.addAll(List.of(pattern, header));
+        ContentPanel content = renderedMessage(
+            "GET /?a=" + token + "&b=" + token + " HTTP/1.1\nX-Token: " + token + "\n",
+            "HTTP/1.1 200 OK\n\n" + b64("in the response"),
+            settings
+        );
+        List<String> shown = content
+            .decoded()
+            .stream()
+            .map(entry -> entry.result().text())
+            .toList();
+        assertEquals(
+            List.of("in the url", "user=alice", "user=alice", "in the response"),
+            shown,
+            "the screenshot's order, each value once per rule"
+        );
+        assertEquals(header, content.decoded().get(2).rule());
+        assertEquals(token, content.decoded().get(2).encoded(), "the header's value, not its whole line");
+        assertTrue(content.decodedPane().isVisible());
+        assertEquals(3, content.decodedCounts().get(pattern));
+    }
+
+    @Test
+    void neverDecodesWhatARedactionHides() throws Throwable {
+        String secret = b64("password=hunter2");
+        Settings settings = new Settings();
+        HighlightRule rule = HighlightRule.create(secret, RuleTarget.REQUEST, MatchMode.STRING);
+        rule.decodeMode = DecodeMode.AUTO;
+        settings.highlights.add(rule);
+        settings.redactions.add(
+            RedactionRule.create("hunter", RuleTarget.REQUEST, RedactionMode.REPLACE, MatchMode.STRING)
+        );
+        settings.redactions.add(
+            RedactionRule.create(secret.substring(2, 6), RuleTarget.REQUEST, RedactionMode.REPLACE, MatchMode.STRING)
+        );
+        ContentPanel content = renderedMessage("GET / HTTP/1.1\nCookie: s=" + secret + "\n", null, settings);
+        assertTrue(content.decoded().isEmpty(), "the highlight overlaps a redaction, so it marks nothing");
+        assertFalse(content.decodedPane().isVisible());
+    }
+
+    @Test
+    void hidesThePaneWhenAskedOrWithNothingDecoded() throws Throwable {
+        Settings settings = new Settings();
+        HighlightRule rule = HighlightRule.create("GET", RuleTarget.REQUEST, MatchMode.STRING);
+        rule.decodeMode = DecodeMode.AUTO;
+        settings.highlights.add(rule);
+        ContentPanel plain = renderedMessage("GET / HTTP/1.1\n", null, settings);
+        assertTrue(plain.decoded().isEmpty());
+        assertEquals(0, plain.decodedCounts().get(rule), "it marked text, but nothing to decode");
+        assertFalse(plain.decodedPane().isVisible());
+
+        rule.regex = b64("hello world");
+        settings.showDecoded = false;
+        ContentPanel hidden = renderedMessage("GET /" + rule.regex + " HTTP/1.1\n", null, settings);
+        assertEquals(1, hidden.decoded().size(), "decoded, as the rule's editor shows");
+        assertFalse(hidden.decodedPane().isVisible(), "but not in the screenshot");
     }
 
     @Test

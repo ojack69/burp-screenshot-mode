@@ -58,6 +58,8 @@ public final class Settings {
     public List<RedactionRule> redactions = new ArrayList<>();
     public boolean showTimestamp = false;
     public boolean showResponseInfo = true;
+    /** Whether the values highlights decode show in a pane under the messages. */
+    public boolean showDecoded = true;
     /** The capture palette: Swing has no CSS theme to inherit, so it is selectable. */
     public ThemeMode theme = ThemeMode.AUTO;
     /** The theme a custom one starts from, light or dark: its backgrounds, borders and the colors not set. */
@@ -163,7 +165,8 @@ public final class Settings {
             view != other.view,
             requestBodyColors != other.requestBodyColors || responseBodyColors != other.responseBodyColors,
             showTimestamp != other.showTimestamp,
-            showResponseInfo != other.showResponseInfo
+            showResponseInfo != other.showResponseInfo,
+            showDecoded != other.showDecoded
         )
             .stream()
             .filter(changed -> changed)
@@ -194,6 +197,7 @@ public final class Settings {
         responseBodyColors = other.responseBodyColors;
         showTimestamp = other.showTimestamp;
         showResponseInfo = other.showResponseInfo;
+        showDecoded = other.showDecoded;
     }
 
     public Settings copy() {

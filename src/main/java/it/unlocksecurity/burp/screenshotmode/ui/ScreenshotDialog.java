@@ -600,6 +600,7 @@ final class ScreenshotDialog extends JDialog {
         preview.setWidth(settings.widthMode, maxWidth);
         preview.setHeight(settings.heightMode, settings.heightPixels);
         form.showRuleStatuses(content.ruleStatuses());
+        form.showDecodedCounts(content.decodedCounts());
         form.showHeaderHits(content.headerHits());
         int failed = failedRedactions().size();
         failedRules.setText("⚠ " + failed + (failed == 1 ? " redaction rule failed" : " redaction rules failed"));

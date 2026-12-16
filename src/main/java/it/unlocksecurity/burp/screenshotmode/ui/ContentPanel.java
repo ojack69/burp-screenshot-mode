@@ -1,5 +1,6 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -14,6 +15,7 @@ import it.unlocksecurity.burp.screenshotmode.model.TextSizeMode;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.model.ViewMode;
 import it.unlocksecurity.burp.screenshotmode.model.WidthMode;
+import it.unlocksecurity.burp.screenshotmode.render.Decoding;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.HeaderFilter;
 import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
@@ -47,6 +49,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -81,6 +84,17 @@ final class ContentPanel extends JPanel {
     private final FooterLabel roundTripLabel = new FooterLabel(FooterItem.ROUND_TRIP);
     /** Whether the footer shows under the only part shown, for the footer rules. */
     private boolean footerWithPart;
+    private final DecodedPane decodedPane = new DecodedPane();
+    /** Whether the decoded values show under the only part shown, for the rules that decode. */
+    private boolean decodedWithPart;
+    /** What the decoding highlights marked in the last render, in the order found. */
+    private final List<DecodeHit> decodeHits = new ArrayList<>();
+    private List<DecodedPane.Entry> decoded = List.of();
+    /** How many values each decoding highlight put in the pane in the last render, for the rules that marked any. */
+    private final Map<HighlightRule, Integer> decodedCounts = new IdentityHashMap<>();
+
+    /** Text a decoding highlight marked: where, so the pane follows the screenshot's order. */
+    private record DecodeHit(RuleTarget target, int from, HighlightRule rule, String text) {}
 
     /** The only part shown, or {@code null} for the whole screenshot. */
     private RuleTarget only;
@@ -189,7 +203,12 @@ final class ContentPanel extends JPanel {
 
         add(urlHeader, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
-        add(footer, BorderLayout.SOUTH);
+        // Under the messages, full width whichever way they are laid out: the decoded values, then the footer.
+        JPanel below = new JPanel(new BorderLayout());
+        below.setOpaque(false);
+        below.add(decodedPane, BorderLayout.CENTER);
+        below.add(footer, BorderLayout.SOUTH);
+        add(below, BorderLayout.SOUTH);
     }
 
     private List<FooterLabel> footerLabels() {
@@ -236,6 +255,11 @@ final class ContentPanel extends JPanel {
     /** With {@link #showOnly} a part, shows the footer under it too, from the next {@link #render}. */
     void showFooterWithPart(boolean shown) {
         footerWithPart = shown;
+    }
+
+    /** With {@link #showOnly} a part, shows the decoded values under it too, from the next {@link #render}. */
+    void showDecodedWithPart(boolean shown) {
+        decodedWithPart = shown;
     }
 
     void setSplitRatio(double ratio) {
@@ -391,6 +415,7 @@ final class ContentPanel extends JPanel {
         setBorder(BorderFactory.createLineBorder(palette.border()));
         setBackground(palette.background());
         ruleStatuses.clear();
+        decodeHits.clear();
         headerHits.clear();
         prettyFailed = false;
         truncated.clear();
@@ -406,11 +431,16 @@ final class ContentPanel extends JPanel {
         urlLabel.setForeground(palette.muted());
         urlBox.setBackground(palette.codeBackground());
         urlLabel.setText(settings.url == UrlMode.PATH ? "Path" : "URL");
-        Decorated decoratedUrl = decorate(
-            data.url() == null ? "" : data.url(),
-            RuleTarget.URL,
-            settings,
-            (rule, from, to) -> {}
+        String urlText = data.url() == null ? "" : data.url();
+        // Only what the bar shows: the rules see the whole URL, the bar may show the path only, or nothing.
+        int urlShownFrom =
+            only == RuleTarget.URL || settings.url == UrlMode.FULL
+                ? 0
+                : settings.url == UrlMode.PATH
+                  ? pathStart(urlText)
+                  : urlText.length();
+        Decorated decoratedUrl = decorate(urlText, RuleTarget.URL, settings, (rule, from, to) ->
+            collectDecode(RuleTarget.URL, rule, urlText, Math.max(from, urlShownFrom), to)
         );
         if (settings.url == UrlMode.PATH) {
             // Cut after the rules ran, so only already redacted text can show: rules match the same in both modes.
@@ -464,6 +494,9 @@ final class ContentPanel extends JPanel {
             split.setDividerSize(dividerSize);
             SwingUtilities.invokeLater(this::applySplitRatio);
         }
+        decoded = decodedEntries();
+        decodedPane.setVisible((only == null || decodedWithPart) && settings.showDecoded && !decoded.isEmpty());
+        decodedPane.render(decoded, palette, mono, ui);
         footer.setVisible((only == null || footerWithPart) && !items.isEmpty());
         footer.setBackground(palette.background());
         // The items' own padding makes up the rest, so the text sits where it did before they could be highlighted.
@@ -543,6 +576,7 @@ final class ContentPanel extends JPanel {
             new TreeMap<>(String.CASE_INSENSITIVE_ORDER)
         );
         Decorated decorated = decorate(filtered, target, settings, (rule, from, to) -> {
+            collectDecode(target, rule, filtered, from, to);
             for (HeaderFilter.Line line : lines) {
                 if (from < line.to() && line.from() < to) {
                     hits.computeIfAbsent(line.name(), name -> new HashSet<>()).add(rule);
@@ -595,6 +629,72 @@ final class ContentPanel extends JPanel {
         return data.requestTime() == null
             ? null
             : TIMESTAMP.format(data.requestTime().withZoneSameInstant(ZoneId.systemDefault()));
+    }
+
+    /**
+     * Records what a decoding highlight painted. The engine reports only the ranges it painted: a highlight dropped for
+     * overlapping a redaction never gets here, so the pane can't show what a redaction hides.
+     */
+    private void collectDecode(RuleTarget target, Rule rule, String text, int from, int to) {
+        if (
+            !(rule instanceof HighlightRule highlight) ||
+            highlight.decodeMode == DecodeMode.OFF ||
+            (highlight.decodeMode == DecodeMode.STEPS && highlight.decodeSteps.isEmpty()) ||
+            to <= from
+        ) {
+            return;
+        }
+        String marked = text.substring(from, to);
+        if (highlight.type == RuleType.HEADER) {
+            // The rule marks the whole line: decode the value.
+            int colon = marked.indexOf(':');
+            marked = colon < 0 ? marked : marked.substring(colon + 1).strip();
+        }
+        if (!marked.isEmpty()) {
+            decodeHits.add(new DecodeHit(target, from, highlight, marked));
+        }
+    }
+
+    /** The marked texts decoded: URL bar, request, then response, each value once per rule. */
+    private List<DecodedPane.Entry> decodedEntries() {
+        decodedCounts.clear();
+        List<RuleTarget> order = List.of(RuleTarget.URL, RuleTarget.REQUEST, RuleTarget.RESPONSE);
+        List<DecodeHit> hits = new ArrayList<>(decodeHits);
+        hits.sort(
+            java.util.Comparator.comparingInt((DecodeHit hit) -> order.indexOf(hit.target())).thenComparingInt(
+                DecodeHit::from
+            )
+        );
+        List<DecodedPane.Entry> entries = new ArrayList<>();
+        Map<HighlightRule, Set<String>> seen = new IdentityHashMap<>();
+        for (DecodeHit hit : hits) {
+            HighlightRule rule = hit.rule();
+            decodedCounts.putIfAbsent(rule, 0);
+            Optional<Decoding.Result> result =
+                rule.decodeMode == DecodeMode.AUTO
+                    ? Decoding.auto(hit.text())
+                    : Optional.of(Decoding.steps(hit.text(), rule.decodeSteps));
+            if (result.isEmpty() || !seen.computeIfAbsent(rule, r -> new HashSet<>()).add(result.get().text())) {
+                continue;
+            }
+            entries.add(new DecodedPane.Entry(rule, hit.text(), result.get()));
+            decodedCounts.merge(rule, 1, Integer::sum);
+        }
+        return entries;
+    }
+
+    /** What the pane under the messages shows, after the last {@link #render}, whether or not it is on screen. */
+    List<DecodedPane.Entry> decoded() {
+        return decoded;
+    }
+
+    /** How many values each decoding highlight that marked anything put in the pane, after the last render. */
+    Map<HighlightRule, Integer> decodedCounts() {
+        return decodedCounts;
+    }
+
+    DecodedPane decodedPane() {
+        return decodedPane;
     }
 
     /** The items of the footer, for tests. */
@@ -822,7 +922,8 @@ final class ContentPanel extends JPanel {
     }
 
     /** Panel with a rounded background, like the URL "code" box in Caido. */
-    private static final class RoundedPanel extends JPanel {
+    /** A panel painted as a rounded box in its background color: the URL bar's, and the decoded values'. */
+    static final class RoundedPanel extends JPanel {
 
         RoundedPanel(BorderLayout layout) {
             super(layout);

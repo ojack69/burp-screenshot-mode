@@ -589,6 +589,11 @@ final class SettingsForm extends JPanel {
      * Shows on each rule what it did in the screenshot: its matches, or why it did not fully apply. Rules without a
      * status (as in the template editor, which renders no message) show none.
      */
+    /** How many values each decoding highlight put in the pane under the messages, after a render. */
+    void showDecodedCounts(Map<HighlightRule, Integer> counts) {
+        highlightList.showDecodedCounts(counts);
+    }
+
     void showRuleStatuses(Map<Object, RuleStatus> statuses) {
         highlightList.showStatuses(statuses);
         redactionList.showStatuses(statuses);
@@ -924,6 +929,25 @@ final class SettingsForm extends JPanel {
             onChange.run();
         });
         addRow(grid, row++, "Syntax colors", flush(requestColors, responseColors), null, false);
+
+        // In the order they show, under the messages: what the highlights decode, then the footer.
+        SegmentedControl<Boolean> decoded = new SegmentedControl<>(
+            new Boolean[] { true, false },
+            settings.showDecoded,
+            shown -> shown ? "Shown" : "Hidden",
+            value -> {
+                settings.showDecoded = value;
+                onChange.run();
+            }
+        );
+        addRow(
+            grid,
+            row++,
+            "Decoded",
+            decoded,
+            "The values of the highlights set to decode, in a pane under the messages",
+            false
+        );
 
         addRow(grid, row, "Footer", footerControl(), "Metadata shown below the messages", false);
 

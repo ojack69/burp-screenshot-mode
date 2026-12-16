@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
@@ -188,7 +190,18 @@ class RuleListTest {
             }
         }
         assertEquals(
-            List.of("Name", "MATCH", "Pattern", "Options", "Applies to", "HIGHLIGHT", "What", "Style", "Lines"),
+            List.of(
+                "Name",
+                "MATCH",
+                "Pattern",
+                "Options",
+                "Applies to",
+                "HIGHLIGHT",
+                "What",
+                "Style",
+                "Lines",
+                "Decode"
+            ),
             order
         );
     }
@@ -473,6 +486,16 @@ class RuleListTest {
             }
         }
         return null;
+    }
+
+    @Test
+    void saysHowAHighlightDecodes() {
+        HighlightRule rule = HighlightRule.create("x", RuleTarget.REQUEST, MatchMode.STRING);
+        rule.decodeMode = DecodeMode.AUTO;
+        assertEquals("Request · Highlight · Decode", RuleList.summary(rule));
+        rule.decodeMode = DecodeMode.STEPS;
+        rule.decodeSteps = new java.util.ArrayList<>(List.of(DecodeStep.URL, DecodeStep.BASE64));
+        assertEquals("Request · Highlight · Decode URL | Base64", RuleList.summary(rule));
     }
 
     @Test

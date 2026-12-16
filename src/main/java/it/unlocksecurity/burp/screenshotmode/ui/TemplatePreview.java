@@ -140,6 +140,7 @@ final class TemplatePreview extends JPanel {
     private final JScrollPane wholeScroll = new JScrollPane(wholeArea);
     private final ContentPanel part = new ContentPanel();
     private boolean footerWithPart;
+    private boolean decodedWithPart;
     private final JPanel partHolder = new JPanel(new BorderLayout());
     private final CardLayout cards = new CardLayout();
     private final JPanel center = new JPanel(cards);
@@ -331,6 +332,14 @@ final class TemplatePreview extends JPanel {
         return whole;
     }
 
+    /** Shows the decoded values under the part, while a rule that decodes is open. */
+    void setDecodedWithPart(boolean shown) {
+        if (decodedWithPart != shown) {
+            decodedWithPart = shown;
+            changed();
+        }
+    }
+
     /** Shows the footer under the part, while a footer rule is open: the part alone has none. */
     void setFooterWithPart(boolean shown) {
         if (footerWithPart != shown) {
@@ -355,6 +364,7 @@ final class TemplatePreview extends JPanel {
             }
             part.showOnly(sample.part);
             part.showFooterWithPart(footerWithPart);
+            part.showDecodedWithPart(decodedWithPart);
             part.render(data, partSettings, palette, mono, ui, ContentPanel.Footer.of(data, settings));
         } catch (RuntimeException | StackOverflowError e) {
             host.logError().accept("Could not render the template preview: " + e);

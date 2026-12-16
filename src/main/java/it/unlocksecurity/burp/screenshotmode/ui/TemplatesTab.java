@@ -609,15 +609,21 @@ public final class TemplatesTab extends JPanel {
         preview.setRenderListener((data, content) -> {
             form.setMessage(HeadersTab.InMessage.of(data));
             form.showRuleStatuses(content.ruleStatuses());
+            form.showDecodedCounts(content.decodedCounts());
             form.showHeaderHits(content.headerHits());
         });
         preview.setSelectionListener(form::onSelectionAction);
         // The part alone has no footer: show it under the part while a footer rule is open.
-        form.setOpenRuleListener(rule ->
+        form.setOpenRuleListener(rule -> {
             preview.setFooterWithPart(
                 rule != null && rule.type == it.unlocksecurity.burp.screenshotmode.model.RuleType.FOOTER
-            )
-        );
+            );
+            // The same for the decoded values, while a rule that decodes is open.
+            preview.setDecodedWithPart(
+                rule instanceof it.unlocksecurity.burp.screenshotmode.model.HighlightRule highlight &&
+                    highlight.decodeMode != it.unlocksecurity.burp.screenshotmode.model.DecodeMode.OFF
+            );
+        });
         form.tabs().addChangeListener(event ->
             preview.showWhole(form.tabs().getSelectedIndex() == SettingsForm.APPEARANCE)
         );

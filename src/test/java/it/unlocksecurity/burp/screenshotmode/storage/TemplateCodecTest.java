@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -300,6 +302,28 @@ class TemplateCodecTest {
         assertEquals(EnumSet.of(FooterItem.TIME, FooterItem.ROUND_TRIP), decoded.footerItems);
         assertEquals(HighlightMode.RECTANGLE, decoded.mode);
         assertTrue(TemplateCodec.sameSettings(settings, decodeSettings(encoded)));
+    }
+
+    @Test
+    void roundTripsHowAHighlightDecodesAndWhetherThePaneShows() {
+        Settings settings = new Settings();
+        HighlightRule auto = HighlightRule.create("a", RuleTarget.REQUEST, MatchMode.STRING);
+        auto.decodeMode = DecodeMode.AUTO;
+        HighlightRule steps = HighlightRule.create("b", RuleTarget.REQUEST, MatchMode.STRING);
+        steps.decodeMode = DecodeMode.STEPS;
+        steps.decodeSteps = List.of(DecodeStep.URL, DecodeStep.BASE64);
+        HighlightRule off = HighlightRule.create("c", RuleTarget.REQUEST, MatchMode.STRING);
+        settings.highlights.addAll(List.of(auto, steps, off));
+        settings.showDecoded = false;
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertEquals(2, encoded.split("\"decode\"", -1).length - 1, "stored only when on: " + encoded);
+        Settings decoded = decodeSettings(encoded);
+        assertEquals(DecodeMode.AUTO, decoded.highlights.get(0).decodeMode);
+        assertEquals(List.of(DecodeStep.URL, DecodeStep.BASE64), decoded.highlights.get(1).decodeSteps);
+        assertEquals(DecodeMode.OFF, decoded.highlights.get(2).decodeMode);
+        assertFalse(decoded.showDecoded);
+        assertTrue(TemplateCodec.sameSettings(settings, decoded));
+        assertTrue(decodeSettings(v3(V3_SETTINGS)).showDecoded, "shown in templates saved before it existed");
     }
 
     @Test

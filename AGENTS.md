@@ -184,6 +184,16 @@ the selection back to the text the rules matched (`Decorated.source` and `source
 redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card shows it as "Only occurrence N".
 A highlight can also mark a match over several rows as one block (`HighlightRule.block`, stored only when set):
 `Decorated.Span.block` carries it to `MessageView`, which paints the union of the rows (`RowRects.union`).
+A highlight can decode what it marks (`HighlightRule.decodeMode`: Off, Auto, or Steps with `decodeSteps`) into a pane
+under the messages (`ui.DecodedPane`, above the footer, full width in both layouts; Appearance › Decoded,
+`Settings.showDecoded`). `ContentPanel` collects the text from the ranges `RuleEngine` reports as painted (the
+`HitListener`), so a highlight dropped for overlapping a redaction decodes nothing and the pane never shows what a
+redaction hides; decoded text itself is not run through the redactions, which the rule's editor says. A header rule
+decodes the header's value; the URL bar only what it shows. Entries follow the screenshot (URL bar, request,
+response), each value once per rule. `render.Decoding` does the decoding, Burp-free (Burp's API has no smart decoding,
+only single decoders): byte-level steps (URL, Base64, Base64URL, HTML, hex, JWT, gzip, capped), and `auto`, which
+peels up to five layers, taking one only when its result is readable UTF-8 (or gzip), so ids that merely look like hex
+or Base64 are left alone. In a chain of steps, a URL or HTML step with nothing to decode passes the text through.
 Footer rules (`RuleType.FOOTER`, highlights only) mark items of the footer by kind (`model.FooterItem`: time, size,
 round trip), whatever their value, so they work in a template; `Rule.appliesTo(RuleTarget)` is false for them and the
 engine never sees them. `ContentPanel` shows each item as a `FooterLabel`, which paints the rules naming it as
@@ -289,7 +299,8 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
 (`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `basedOn`,
-`newHighlight`, `requestBodyColors`, `responseBodyColors`; one `bodyColors` before, read for both) default sensibly
+`newHighlight`, `requestBodyColors`, `responseBodyColors`, `showDecoded`; a highlight's `decode`; one `bodyColors`
+before, read for both) default sensibly
 when missing; a `basedOn` this release doesn't ship reads as
 none, with the stored headers taken as the template's own. Any schema change must keep loading the templates users already saved
 or exported: bump `VERSION` with a migration when needed, and keep the migration chain working (covered by
