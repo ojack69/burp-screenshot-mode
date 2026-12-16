@@ -31,12 +31,15 @@ final class BurpMessages {
     private BurpMessages() {}
 
     /**
-     * @param proxyHistory Burp's Proxy history, read only when the message carries no timing details: Burp leaves
-     *     them out of the messages it hands to a context menu or a hotkey, even those of Proxy history, whose own
-     *     entries have them
+     * Burp leaves the timing details out of the messages it hands to a context menu or a hotkey, so when they are
+     * missing they come from {@code sentTimes}, then from {@code proxyHistory}.
+     *
+     * @param sentTimes the recent exchanges of Repeater
+     * @param proxyHistory Burp's Proxy history, whose entries have their timing details
      */
     static MessageData toMessageData(
         HttpRequestResponse requestResponse,
+        SentTimes sentTimes,
         Supplier<List<ProxyHttpRequestResponse>> proxyHistory
     ) {
         HttpRequest request = requestResponse.request();
@@ -45,10 +48,19 @@ final class BurpMessages {
         ByteArray requestBytes = request == null ? null : request.toByteArray();
         ByteArray responseBytes = response == null ? null : response.toByteArray();
 
+        String key = requestBytes != null ? key(url, requestBytes) : responseKey(url, responseBytes);
+
         Long roundtrip = null;
         ZonedDateTime requestTime = null;
         Optional<TimingData> timing = timingData(requestResponse);
-        if (timing.isEmpty() && requestBytes != null) {
+        Optional<SentTimes.Timing> sent =
+            timing.isEmpty() && requestBytes != null && responseBytes != null
+                ? sentTimes.find(key, responseKey(url, responseBytes))
+                : Optional.empty();
+        if (sent.isPresent()) {
+            requestTime = sent.get().sent();
+            roundtrip = sent.get().roundtripMillis();
+        } else if (timing.isEmpty() && requestBytes != null) {
             Optional<ProxyHttpRequestResponse> entry = proxyEntry(
                 requestResponse,
                 requestBytes,
@@ -74,7 +86,7 @@ final class BurpMessages {
         }
 
         return new MessageData(
-            requestBytes != null ? key(url, requestBytes) : responseKey(url, responseBytes),
+            key,
             url,
             requestBytes == null ? null : text(requestBytes),
             responseBytes == null ? null : text(responseBytes),
@@ -88,7 +100,7 @@ final class BurpMessages {
      * scheme://host:port/path?query, with the port always shown. Without a request there is no path: the service
      * alone, or nothing when Burp doesn't know it either.
      */
-    private static String url(HttpRequest request, HttpService service) {
+    static String url(HttpRequest request, HttpService service) {
         if (service == null && request != null) {
             service = request.httpService();
         }

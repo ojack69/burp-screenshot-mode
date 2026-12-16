@@ -58,7 +58,7 @@ class BurpMessagesTest {
     void copiesOnlyTheShownPartOfALargeRequest() {
         byte[] request = body(MessageText.MAX_BYTES * 3, (byte) 'a');
 
-        MessageData data = BurpMessages.toMessageData(message(bytes(request)), List::of);
+        MessageData data = BurpMessages.toMessageData(message(bytes(request)), new SentTimes(), List::of);
 
         assertTrue(largestCopy <= MessageText.MAX_BYTES, "copied " + largestCopy + " bytes at once");
         assertTrue(data.requestText().endsWith(" bytes]"), "says the request was cut");
@@ -69,7 +69,11 @@ class BurpMessagesTest {
     void readsAResponseWithoutARequest() {
         byte[] response = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
-        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), service()), List::of);
+        MessageData data = BurpMessages.toMessageData(
+            responseOnly(bytes(response), service()),
+            new SentTimes(),
+            List::of
+        );
 
         assertNull(data.requestText(), "no request to show");
         assertEquals("HTTP/1.1 200 OK\nContent-Length: 0\n\n", data.responseText());
@@ -87,7 +91,7 @@ class BurpMessagesTest {
     void aResponseWithoutARequestOrServiceHasNoUrl() {
         byte[] response = "HTTP/1.1 204 No Content\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
-        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), null), List::of);
+        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), null), new SentTimes(), List::of);
 
         assertEquals("", data.url());
         assertNull(data.requestText());
@@ -106,7 +110,7 @@ class BurpMessagesTest {
             proxyEntry(GET, OK, timing(SENT, 91))
         );
 
-        MessageData data = BurpMessages.toMessageData(message, () -> history);
+        MessageData data = BurpMessages.toMessageData(message, new SentTimes(), () -> history);
 
         assertEquals(SENT, data.requestTime());
         assertEquals(91L, data.roundtripMillis());
@@ -114,7 +118,7 @@ class BurpMessagesTest {
 
     @Test
     void takesWhenBurpReceivedTheRequestWithoutTimingDetails() {
-        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), new SentTimes(), () ->
             List.of(proxyEntry(GET, OK, null))
         );
 
@@ -124,7 +128,7 @@ class BurpMessagesTest {
 
     @Test
     void showsNoTimeWhenSeveralProxyHistoryEntriesMatch() {
-        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), new SentTimes(), () ->
             List.of(proxyEntry(GET, OK, timing(SENT, 91)), proxyEntry(GET, OK, timing(RECEIVED, 5)))
         );
 
@@ -135,7 +139,7 @@ class BurpMessagesTest {
     void anotherResponseIsAnotherExchange() {
         byte[] notFound = "HTTP/1.1 404 Not Found\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
-        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), new SentTimes(), () ->
             List.of(proxyEntry(GET, notFound, timing(SENT, 91)))
         );
 
@@ -144,11 +148,70 @@ class BurpMessagesTest {
 
     @Test
     void readsProxyHistoryOnlyWhenTheMessageHasNoTiming() {
-        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.of(timing(SENT, 91))), () -> {
+        MessageData data = BurpMessages.toMessageData(
+            exchange(GET, OK, Optional.of(timing(SENT, 91))),
+            new SentTimes(),
+            () -> {
+                throw new AssertionError("Proxy history read");
+            }
+        );
+
+        assertEquals(SENT, data.requestTime());
+    }
+
+    @Test
+    void takesTheTimeRepeaterSentTheRequest() {
+        long[] nanos = { 5_000_000_000L };
+        SentTimes sentTimes = new SentTimes(() -> SENT, () -> nanos[0]);
+        sentTimes.sent(7);
+        nanos[0] += 168_000_000L;
+        sentTimes.received(7, request(GET), bytes(OK));
+
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), sentTimes, () -> {
             throw new AssertionError("Proxy history read");
         });
 
         assertEquals(SENT, data.requestTime());
+        assertEquals(168L, data.roundtripMillis());
+    }
+
+    @Test
+    void anExchangeRepeaterSawTwiceHasNoTime() {
+        SentTimes sentTimes = new SentTimes(() -> SENT, () -> 0L);
+        for (int id : new int[] { 1, 2 }) {
+            sentTimes.sent(id);
+            sentTimes.received(id, request(GET), bytes(OK));
+        }
+
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), sentTimes, List::of);
+
+        assertNull(data.requestTime(), "either send could be the one on screen");
+    }
+
+    @Test
+    void repeaterKeepsOnlyItsRecentExchanges() {
+        SentTimes sentTimes = new SentTimes(() -> SENT, () -> 0L);
+        sentTimes.sent(0);
+        sentTimes.received(0, request(GET), bytes(OK));
+        for (int id = 1; id <= SentTimes.CAPACITY; id++) {
+            byte[] other = ("GET /" + id + " HTTP/1.1\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+            sentTimes.sent(id);
+            sentTimes.received(id, request(other), bytes(OK));
+        }
+
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), sentTimes, List::of);
+
+        assertNull(data.requestTime(), "the oldest exchange was dropped");
+    }
+
+    @Test
+    void aResponseWithoutItsRequestIsIgnored() {
+        SentTimes sentTimes = new SentTimes(() -> SENT, () -> 0L);
+        sentTimes.received(3, request(GET), bytes(OK));
+
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), sentTimes, List::of);
+
+        assertNull(data.requestTime());
     }
 
     @Test
@@ -205,6 +268,7 @@ class BurpMessagesTest {
                 switch (method) {
                     case "toByteArray" -> bytes;
                     case "path" -> "/";
+                    case "httpService" -> service();
                     default -> null;
                 }
         );

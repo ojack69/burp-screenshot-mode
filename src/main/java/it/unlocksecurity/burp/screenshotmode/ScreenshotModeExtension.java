@@ -19,6 +19,7 @@ import it.unlocksecurity.burp.screenshotmode.ui.TemplatesTab;
 import java.awt.Font;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -62,15 +63,16 @@ public final class ScreenshotModeExtension implements BurpExtension {
         TemplateStore templates = new TemplateStore(store, api.logging()::logToOutput);
         templates.initialize();
         ScreenshotLauncher launcher = new ScreenshotLauncher(host, templates);
+        SentTimes sentTimes = new SentTimes();
+        api.http().registerHttpHandler(sentTimes);
+        Consumer<HttpRequestResponse> open = requestResponse -> open(api, launcher, sentTimes, requestResponse);
 
         OpenShortcut shortcut = new OpenShortcut(store);
-        HotKeys hotKeys = new HotKeys(api, launcher);
+        HotKeys hotKeys = new HotKeys(api, open);
         hotKeys.register(shortcut.keys());
         shortcut.setRegistrar(hotKeys::change);
         registerTemplatesPanel(api, new TemplatesTab(templates, host, shortcut));
-        api.userInterface().registerContextMenuItemsProvider(
-            new ScreenshotContextMenu(requestResponse -> open(api, launcher, requestResponse))
-        );
+        api.userInterface().registerContextMenuItemsProvider(new ScreenshotContextMenu(open));
         api.extension().registerUnloadingHandler(() -> SwingUtilities.invokeLater(launcher::close));
 
         api.logging().logToOutput(
@@ -83,9 +85,14 @@ public final class ScreenshotModeExtension implements BurpExtension {
         );
     }
 
-    private static void open(MontoyaApi api, ScreenshotLauncher launcher, HttpRequestResponse requestResponse) {
+    private static void open(
+        MontoyaApi api,
+        ScreenshotLauncher launcher,
+        SentTimes sentTimes,
+        HttpRequestResponse requestResponse
+    ) {
         launcher.open(
-            () -> BurpMessages.toMessageData(requestResponse, () -> api.proxy().history()),
+            () -> BurpMessages.toMessageData(requestResponse, sentTimes, () -> api.proxy().history()),
             error -> reportOpenError(api, error)
         );
     }
@@ -145,13 +152,13 @@ public final class ScreenshotModeExtension implements BurpExtension {
     private static final class HotKeys {
 
         private final MontoyaApi api;
-        private final ScreenshotLauncher launcher;
+        private final Consumer<HttpRequestResponse> open;
         private Registration registration;
         private String keys;
 
-        HotKeys(MontoyaApi api, ScreenshotLauncher launcher) {
+        HotKeys(MontoyaApi api, Consumer<HttpRequestResponse> open) {
             this.api = api;
-            this.launcher = launcher;
+            this.open = open;
         }
 
         void register(String keys) {
@@ -194,13 +201,10 @@ public final class ScreenshotModeExtension implements BurpExtension {
         }
 
         private void onHotKey(HotKeyEvent event) {
-            ScreenshotModeExtension.onHotKey(api, launcher, event);
+            ScreenshotContextMenu.target(
+                event.messageEditorRequestResponse(),
+                event.selectedRequestResponses()
+            ).ifPresent(open);
         }
-    }
-
-    private static void onHotKey(MontoyaApi api, ScreenshotLauncher launcher, HotKeyEvent event) {
-        ScreenshotContextMenu.target(event.messageEditorRequestResponse(), event.selectedRequestResponses()).ifPresent(
-            requestResponse -> open(api, launcher, requestResponse)
-        );
     }
 }

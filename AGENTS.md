@@ -127,7 +127,7 @@ Decided by the maintainer: build on them, and don't propose the alternatives aga
 
 Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
 
-**Burp is kept at the edge.** Only the three top-level classes touch the Montoya API:
+**Burp is kept at the edge.** Only the four top-level classes touch the Montoya API:
 - `ScreenshotModeExtension` wires everything: adapts Burp preferences into a `PreferenceStore`, builds a `Host`,
   registers the templates panel (`ui.TemplatesTab`) in Burp's settings window, the context menu and the hotkey that
   opens the window (each with a fallback for older Burp versions: a suite tab, a hotkey in message editors only). The
@@ -145,12 +145,17 @@ Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
   the window shows only its response (`ContentPanel.shownMessages`) without changing `Settings.messages`, so Revert,
   template switching and Update template keep working on the template's own choice. Burp leaves the timing details
   out of the messages it hands to a context menu or a hotkey (seen in Community 2026.12.3, Proxy history and Logger
-  included), so when they are missing the request time and round trip come from the one Proxy history entry
-  (`BurpMessages.proxyEntry`) with the same service, request and response; none when several entries match, so a
-  screenshot never shows another request's time. It runs off the EDT: `ScreenshotLauncher.open(read, failed)` reads
+  included), so when they are missing the request time and round trip come from `SentTimes` (Repeater), else from the
+  one Proxy history entry (`BurpMessages.proxyEntry`) with the same service, request and response; none when several
+  entries or exchanges match, so a screenshot never shows another request's time. It runs off the EDT: `ScreenshotLauncher.open(read, failed)` reads
   the message through `Widgets.inBackground` and opens the window for the latest read only.
 - `ScreenshotContextMenu` picks the target message (editor content wins over table selection; a table offers it only
   for one selected row, with a request or a response, for the menu and the hotkey alike).
+- `SentTimes`, an `HttpHandler`, times Repeater's requests itself, since Burp keeps no Repeater history the API can
+  read: the send time and round trip of its last `CAPACITY` (200) exchanges, by the request and response hashes of
+  `BurpMessages.key`/`responseKey`, in memory only; other tools' traffic is passed through after one check. Its round
+  trip also counts opening the connection when Burp couldn't reuse one (seen: 317 ms against Burp's 100 on a new
+  connection, within 6 ms otherwise), and requests sent before the extension loaded have no time.
 
 Everything else (`model`, `storage`, `render`, `ui`) depends only on plain Java/Swing. `ui.Host` is the record of
 suppliers/consumers (fonts, dark theme, owner window, logging, preferences) the UI needs from Burp. This is what lets
