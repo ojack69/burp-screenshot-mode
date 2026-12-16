@@ -38,7 +38,7 @@ No external tools, no manual cropping and blurring.
 - **Find** text in the request and response, as plain text or a regex.
 - **Undo and redo** every change.
 - **Copy** to the clipboard, or **save** a PNG with a name that says what it shows, such as
-  `POST-api-v1-users-42-200.png`.
+  `POST-api-v1-users-42-200.png`, after drawing arrows on it if you like.
 
 ## Screenshots
 

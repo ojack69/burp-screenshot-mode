@@ -25,7 +25,8 @@ Our priorities are:
   **⌘C** / **Ctrl+C** copies, **⌘S** / **Ctrl+S** saves (or saves the template, in the template editor), **Esc**
   closes the window, **⌘Z** / **Ctrl+Z** undoes and **⇧⌘Z** / **Ctrl+Y** redoes. In the find bar, which the
   *Find* button (a magnifier) opens under the preview, **Enter** and **Shift+Enter** go to the next and previous
-  match, and **Esc** closes it and gives the focus back. In the *Rules* tab, **Enter**
+  match, and **Esc** closes it and gives the focus back. Copy and Save first show the image: **Enter** copies or
+  saves it, **Esc** cancels, and **⌘Z** / **Ctrl+Z** removes the last arrow. In the *Rules* tab, **Enter**
   or **Space** opens and closes a rule's editor; in the *Headers* tab, **Space** shows or hides a header, and
   **Shift+F10** or the menu key opens its actions.
 - Every size can be typed: width, height and text size have a field, so the drag handles beside the preview are
@@ -44,6 +45,7 @@ Our priorities are:
   to talk to a screen reader.
 - The right-click actions in the preview (highlight or redact the selected text) need a mouse. The same rules can
   be added from the *Rules* tab with **+**, and the header actions from the *Headers* tab.
+- Arrows are drawn on the image with the mouse only; copying or saving the image doesn't need one.
 - The share of the room between the request and the response is set with the mouse only: by dragging the divider
   between them, or with *Split evenly* (a double-click on the divider, or the right-click menu of the messages).
 - The contrast of highlights, and of the colors of a custom theme, depends on the colors you pick; the extension

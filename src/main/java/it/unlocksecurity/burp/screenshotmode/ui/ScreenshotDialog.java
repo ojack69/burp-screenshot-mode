@@ -763,13 +763,29 @@ final class ScreenshotDialog extends JDialog {
         if (!confirmFailedRedactions(toClipboard)) {
             return;
         }
-        BufferedImage image;
+        BufferedImage rendered;
         try {
-            image = ImageCapture.render(content, state.settings.scale);
+            rendered = ImageCapture.render(content, state.settings.scale);
         } catch (Exception e) {
             screenshotFailed(e);
             return;
         }
+        // Arrows are drawn where things were: a screenshot of another size has them elsewhere.
+        Dimension size = content.getSize();
+        List<ArrowCanvas.Arrow> previous = size.equals(state.arrowsSize) ? state.arrows : List.of();
+        List<ArrowCanvas.Arrow> arrows = ArrowDialog.show(
+            this,
+            rendered,
+            state.settings.scale,
+            previous,
+            toClipboard ? "Copy image" : "Save PNG…"
+        );
+        if (arrows == null) {
+            return;
+        }
+        state.arrows = arrows;
+        state.arrowsSize = size;
+        BufferedImage image = arrows.isEmpty() ? rendered : ArrowCanvas.compose(rendered, arrows, state.settings.scale);
         // Painting needs the Swing thread; encoding and writing the PNG run in the background.
         if (toClipboard) {
             Widgets.inBackground(

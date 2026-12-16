@@ -198,7 +198,10 @@ the window's own bindings. It searches the text as shown (`ContentPanel.searched
 rules) with `render.TextSearch`, which reuses `RuleEngine.findMatches` and its time budget. It marks matches with
 `MessageView.showFound`, which `setCaptureMode` hides, so they never reach an image, and searches again after every
 render, since a render clears every highlight of the view. `ImageCapture` renders `ContentPanel` at `Settings.scale` and exports PNG to file
-or clipboard (custom PNG `DataFlavor`, because macOS converts `imageFlavor` to TIFF). Save suggests
+or clipboard (custom PNG `DataFlavor`, because macOS converts `imageFlavor` to TIFF). Before either, `ArrowDialog` shows the image to draw
+arrows on (`ArrowCanvas`, testable headless; its confirm button is the default, so Enter goes on without drawing).
+Arrows are in screenshot pixels, before `Settings.scale`, kept in `SessionState` while the screenshot keeps its size,
+and drawn on a copy of the image (`ArrowCanvas.compose`); never in templates. Save suggests
 `ImageCapture.fileName`, built from the URL bar's `copyText` so what a rule redacts there stays out of the name.
 Painting stays on the EDT, but reading the message out of Burp, PNG encoding and every file read or write (Save,
 template import/export) run through `Widgets.inBackground`, a `SwingWorker` that reports back on the EDT: the BApp Store rejects file I/O on the EDT.
