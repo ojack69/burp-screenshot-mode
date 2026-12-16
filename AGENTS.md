@@ -183,6 +183,12 @@ the selection back to the text the rules matched (`Decorated.source` and `source
 redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card shows it as "Only occurrence N".
 A highlight can also mark a match over several rows as one block (`HighlightRule.block`, stored only when set):
 `Decorated.Span.block` carries it to `MessageView`, which paints the union of the rows (`RowRects.union`).
+Footer rules (`RuleType.FOOTER`, highlights only) mark items of the footer by kind (`model.FooterItem`: time, size,
+round trip), whatever their value, so they work in a template; `Rule.appliesTo(RuleTarget)` is false for them and the
+engine never sees them. `ContentPanel` shows each item as a `FooterLabel`, which paints the rules naming it as
+`MessageView` does, and counts the items each rule marks as its status. Right-click on an item ›
+Highlight (`SelectionAction.HIGHLIGHT_FOOTER`) opens the rule already marking it, or adds one; the template editor's
+Rules tab shows the footer under the part while a footer rule is open (`TemplatePreview.setFooterWithPart`).
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
 syntax colors, hidden when it has nothing to show (a response without a request has no path). Path only and the full URL without its
 default port (`Settings.defaultPort`, `ContentPanel.defaultPortRange`: `:443` on https, `:80` on http) are cut

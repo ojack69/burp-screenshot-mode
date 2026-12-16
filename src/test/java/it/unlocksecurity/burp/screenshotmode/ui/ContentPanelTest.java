@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
+import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
@@ -531,6 +533,57 @@ class ContentPanelTest {
         MessageView url = rendered("https://x:443/secret", settings).urlView();
         assertEquals("https://x/X", url.text());
         assertEquals("https://x/X", url.copyText(0, url.text().length()));
+    }
+
+    @Test
+    void marksTheFooterItemsItsRulesName() throws Throwable {
+        Settings settings = new Settings();
+        HighlightRule roundTrip = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP, FooterItem.TIME));
+        HighlightRule off = HighlightRule.forFooter(java.util.Set.of(FooterItem.SIZE));
+        off.enabled = false;
+        settings.highlights.addAll(List.of(roundTrip, off));
+        settings.showTimestamp = false;
+        MessageData data = new MessageData(
+            "key",
+            "https://x/",
+            "GET / HTTP/1.1\n",
+            "HTTP/1.1 200 OK\n",
+            1234,
+            87L,
+            null
+        );
+        ContentPanel[] content = new ContentPanel[1];
+        onEdt(() -> {
+            content[0] = new ContentPanel();
+            content[0].render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+        });
+        FooterLabel time = content[0].footerLabel(FooterItem.TIME);
+        FooterLabel size = content[0].footerLabel(FooterItem.SIZE);
+        FooterLabel trip = content[0].footerLabel(FooterItem.ROUND_TRIP);
+        assertFalse(time.isVisible(), "the timestamp is off");
+        assertTrue(size.marks().isEmpty(), "its rule is off");
+        assertEquals(List.of(roundTrip), trip.marks());
+        assertEquals("87ms", trip.getText());
+        assertEquals(1, content[0].ruleStatuses().get(roundTrip).matches(), "only the round trip shows");
+        assertFalse(content[0].ruleStatuses().containsKey(off));
+    }
+
+    @Test
+    void showsTheFooterUnderAPartOnlyWhenAsked() throws Throwable {
+        Settings settings = new Settings();
+        MessageData data = new MessageData("key", "https://x/", "GET / HTTP/1.1\n", "HTTP/1.1 200 OK\n", 10, 5L, null);
+        ContentPanel[] content = new ContentPanel[1];
+        onEdt(() -> {
+            content[0] = new ContentPanel();
+            content[0].showOnly(RuleTarget.RESPONSE);
+            content[0].render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+        });
+        assertFalse(content[0].footer().isVisible());
+        onEdt(() -> {
+            content[0].showFooterWithPart(true);
+            content[0].render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+        });
+        assertTrue(content[0].footer().isVisible());
     }
 
     private static void onEdt(Runnable test) throws Throwable {

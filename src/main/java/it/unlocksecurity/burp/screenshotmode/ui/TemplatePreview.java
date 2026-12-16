@@ -139,6 +139,7 @@ final class TemplatePreview extends JPanel {
     private final PreviewArea wholeArea = new PreviewArea(whole);
     private final JScrollPane wholeScroll = new JScrollPane(wholeArea);
     private final ContentPanel part = new ContentPanel();
+    private boolean footerWithPart;
     private final JPanel partHolder = new JPanel(new BorderLayout());
     private final CardLayout cards = new CardLayout();
     private final JPanel center = new JPanel(cards);
@@ -330,6 +331,14 @@ final class TemplatePreview extends JPanel {
         return whole;
     }
 
+    /** Shows the footer under the part, while a footer rule is open: the part alone has none. */
+    void setFooterWithPart(boolean shown) {
+        if (footerWithPart != shown) {
+            footerWithPart = shown;
+            changed();
+        }
+    }
+
     void render() {
         renderTimer.stop();
         MessageData data = sample.data();
@@ -337,15 +346,7 @@ final class TemplatePreview extends JPanel {
         Font mono = host.editorFont().get();
         Font ui = host.displayFont().get();
         try {
-            whole.render(
-                data,
-                settings,
-                palette,
-                mono,
-                ui,
-                settings.showTimestamp ? ContentPanel.timestamp(data) : null,
-                settings.showResponseInfo ? ContentPanel.responseInfo(data) : null
-            );
+            whole.render(data, settings, palette, mono, ui, ContentPanel.Footer.of(data, settings));
             // A hidden URL bar would leave nothing to see beside the URL being edited: show it in full.
             Settings partSettings = settings;
             if (settings.url == UrlMode.HIDDEN) {
@@ -353,7 +354,8 @@ final class TemplatePreview extends JPanel {
                 partSettings.url = UrlMode.FULL;
             }
             part.showOnly(sample.part);
-            part.render(data, partSettings, palette, mono, ui, null, null);
+            part.showFooterWithPart(footerWithPart);
+            part.render(data, partSettings, palette, mono, ui, ContentPanel.Footer.of(data, settings));
         } catch (RuntimeException | StackOverflowError e) {
             host.logError().accept("Could not render the template preview: " + e);
         }

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
+import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
@@ -471,5 +473,16 @@ class RuleListTest {
             }
         }
         return null;
+    }
+
+    @Test
+    void namesAFooterRuleByItsItems() {
+        HighlightRule rule = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP, FooterItem.TIME));
+        rule.mode = HighlightMode.RECTANGLE;
+        assertEquals("Time, Round trip", RuleList.title(rule), "in the footer's order");
+        assertEquals("Footer · Rectangle", RuleList.summary(rule));
+        rule.name = "Slow response";
+        assertEquals("Footer · Time, Round trip · Rectangle", RuleList.summary(rule));
+        assertEquals("No items yet", RuleList.title(HighlightRule.forFooter(java.util.Set.of())));
     }
 }

@@ -29,13 +29,27 @@ public abstract sealed class Rule permits HighlightRule, RedactionRule {
     /** {@link RuleType#PATTERN} only: apply to the {@link #selectedGroups} instead of the whole match. */
     public boolean useCaptureGroups = false;
     public List<Integer> selectedGroups = new ArrayList<>();
+    /** {@link RuleType#FOOTER} only. */
+    public Set<FooterItem> footerItems = EnumSet.noneOf(FooterItem.class);
 
-    /** Whether the rule is on and matches in {@code target}: header rules match the headers of both messages. */
+    /**
+     * Whether the rule is on and matches in {@code target}: header rules match the headers of both messages, footer
+     * rules none of them.
+     */
     public boolean appliesTo(RuleTarget target) {
         if (!enabled) {
             return false;
         }
-        return type == RuleType.HEADER ? target != RuleTarget.URL : targets.contains(target);
+        return switch (type) {
+            case HEADER -> target != RuleTarget.URL;
+            case PATTERN -> targets.contains(target);
+            case FOOTER -> false;
+        };
+    }
+
+    /** Whether the rule is on and marks {@code item} of the footer. */
+    public boolean appliesTo(FooterItem item) {
+        return enabled && type == RuleType.FOOTER && footerItems.contains(item);
     }
 
     protected void copyInto(Rule copy) {
@@ -51,5 +65,6 @@ public abstract sealed class Rule permits HighlightRule, RedactionRule {
         copy.wholeWord = wholeWord;
         copy.useCaptureGroups = useCaptureGroups;
         copy.selectedGroups = new ArrayList<>(selectedGroups);
+        copy.footerItems = footerItems.isEmpty() ? EnumSet.noneOf(FooterItem.class) : EnumSet.copyOf(footerItems);
     }
 }

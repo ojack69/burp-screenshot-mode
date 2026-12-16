@@ -3,6 +3,8 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
+import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
@@ -33,6 +35,36 @@ class SettingsFormLayoutTest {
         assertTrue(options.stream().anyMatch(option -> option.getText().equals("Show port")), "with the full URL");
         for (AbstractButton option : options) {
             assertTrue(WrapLayoutTest.inView(option, appearance), option.getText() + " in view");
+        }
+    }
+
+    @Test
+    void wrapsTheItemsOfAFooterRuleInTheNarrowestSidebar() throws Exception {
+        Settings settings = BuiltInTemplates.defaults();
+        HighlightRule rule = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP));
+        settings.highlights.add(rule);
+        SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        form.showRule(rule);
+        form.setSize(300, 900);
+        WrapLayoutTest.layOut(form);
+        Container rules = (Container) form.tabs().getSelectedComponent();
+        List<AbstractButton> boxes = new ArrayList<>();
+        collect(rules, boxes);
+        List<String> items = List.of("Time", "Size", "Round trip");
+        List<AbstractButton> found = boxes
+            .stream()
+            .filter(box -> items.contains(box.getText()))
+            .toList();
+        assertEquals(3, found.size(), "found the items");
+        // The tab scrolls: what matters is that each box lies whole in the content it scrolls.
+        Container content = (Container) (
+            (javax.swing.JViewport) javax.swing.SwingUtilities.getAncestorOfClass(
+                javax.swing.JViewport.class,
+                found.getFirst()
+            )
+        ).getView();
+        for (AbstractButton box : found) {
+            assertTrue(WrapLayoutTest.inView(box, content), box.getText() + " in view");
         }
     }
 

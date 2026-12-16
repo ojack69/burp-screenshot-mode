@@ -3,6 +3,7 @@ package it.unlocksecurity.burp.screenshotmode.model;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 public final class HighlightRule extends Rule {
 
@@ -31,6 +32,14 @@ public final class HighlightRule extends Rule {
         HighlightRule rule = new HighlightRule();
         rule.type = RuleType.HEADER;
         rule.headers = new ArrayList<>(headers);
+        return rule;
+    }
+
+    /** Highlights these items of the footer. */
+    public static HighlightRule forFooter(Set<FooterItem> items) {
+        HighlightRule rule = new HighlightRule();
+        rule.type = RuleType.FOOTER;
+        rule.footerItems = items.isEmpty() ? EnumSet.noneOf(FooterItem.class) : EnumSet.copyOf(items);
         return rule;
     }
 

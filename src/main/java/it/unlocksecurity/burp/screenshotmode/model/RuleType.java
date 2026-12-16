@@ -5,7 +5,9 @@ public enum RuleType implements Labeled {
     /** The value of the named headers (a highlight marks the whole header line), in requests and responses. */
     HEADER("header", "Header"),
     /** A literal or regex pattern, in the messages and URL the rule targets. */
-    PATTERN("pattern", "Text pattern");
+    PATTERN("pattern", "Text pattern"),
+    /** Items of the footer, whatever their value: highlights only. */
+    FOOTER("footer", "Footer");
 
     private final String id;
     private final String label;

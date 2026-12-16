@@ -612,6 +612,12 @@ public final class TemplatesTab extends JPanel {
             form.showHeaderHits(content.headerHits());
         });
         preview.setSelectionListener(form::onSelectionAction);
+        // The part alone has no footer: show it under the part while a footer rule is open.
+        form.setOpenRuleListener(rule ->
+            preview.setFooterWithPart(
+                rule != null && rule.type == it.unlocksecurity.burp.screenshotmode.model.RuleType.FOOTER
+            )
+        );
         form.tabs().addChangeListener(event ->
             preview.showWhole(form.tabs().getSelectedIndex() == SettingsForm.APPEARANCE)
         );

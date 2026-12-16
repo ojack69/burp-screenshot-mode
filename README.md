@@ -23,7 +23,8 @@ No external tools, no manual cropping and blurring.
 - **Live preview** of the request and response, side by side or stacked, with syntax colors and a Pretty view for
   JSON, HTML, XML, CSS and JavaScript bodies.
 - **Redact** secrets with replacement text, a black box or blur, or cut them out, and **highlight** what matters
-  with a marker or a rectangle. Rules match headers or a regex, optionally only some of its capture groups.
+  with a marker or a rectangle. Rules match headers or a regex, optionally only some of its capture groups, or the
+  footer's time, size or round trip.
 - **Safe by default**: the built-in *Defaults* template redacts credentials, cookies, API keys, passwords, tokens and
   JWTs, even in the URL. Each rule shows how many times it matched, and Copy and Save ask first if a redaction fails.
 - **Hide noisy headers** from a catalog of about 150 common ones, one by one or a whole group at a time.

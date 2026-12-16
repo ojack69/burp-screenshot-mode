@@ -10,6 +10,7 @@ import com.google.gson.JsonPrimitive;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Direction;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderVisibility;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
@@ -251,6 +252,14 @@ public final class TemplateCodec {
         match.addProperty("type", rule.type.id());
         if (rule.type == RuleType.HEADER) {
             match.add("headers", stringArray(rule.headers));
+        } else if (rule.type == RuleType.FOOTER) {
+            JsonArray items = new JsonArray();
+            for (FooterItem item : FooterItem.values()) {
+                if (rule.footerItems.contains(item)) {
+                    items.add(item.id());
+                }
+            }
+            match.add("items", items);
         } else {
             JsonArray targets = new JsonArray();
             for (RuleTarget target : RuleTarget.values()) {
@@ -598,6 +607,9 @@ public final class TemplateCodec {
     private static RedactionRule parseRedaction(JsonObject object) {
         RedactionRule rule = new RedactionRule();
         List<Integer> groups = parseRule(object, rule);
+        if (rule.type == RuleType.FOOTER) {
+            throw new IllegalArgumentException("a redaction can't match the footer");
+        }
         if (groups != null) {
             rule.useCaptureGroups = true;
             rule.selectedGroups = groups;
@@ -631,6 +643,13 @@ public final class TemplateCodec {
         rule.type = enumValue(RuleType.class, match, "type");
         if (rule.type == RuleType.HEADER) {
             rule.headers = stringList(match.get("headers"), "match.headers");
+            return null;
+        }
+        if (rule.type == RuleType.FOOTER) {
+            rule.footerItems = EnumSet.noneOf(FooterItem.class);
+            for (String item : stringList(match.get("items"), "match.items")) {
+                rule.footerItems.add(Labeled.fromId(FooterItem.class, item));
+            }
             return null;
         }
         rule.targets = EnumSet.noneOf(RuleTarget.class);

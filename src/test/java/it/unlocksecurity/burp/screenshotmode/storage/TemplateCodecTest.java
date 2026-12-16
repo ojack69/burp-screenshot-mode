@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonParser;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderVisibility;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
@@ -284,6 +285,31 @@ class TemplateCodecTest {
         assertEquals(List.of(2), decoded.getFirst().selectedGroups);
         assertFalse(decoded.getLast().useCaptureGroups, "the whole match");
         assertTrue(TemplateCodec.sameSettings(settings, decodeSettings(encoded)));
+    }
+
+    @Test
+    void roundTripsAFooterHighlight() {
+        Settings settings = new Settings();
+        HighlightRule footer = HighlightRule.forFooter(Set.of(FooterItem.ROUND_TRIP, FooterItem.TIME));
+        footer.mode = HighlightMode.RECTANGLE;
+        settings.highlights.add(footer);
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertTrue(encoded.contains("\"items\": [\n"), encoded);
+        HighlightRule decoded = decodeSettings(encoded).highlights.getFirst();
+        assertEquals(RuleType.FOOTER, decoded.type);
+        assertEquals(EnumSet.of(FooterItem.TIME, FooterItem.ROUND_TRIP), decoded.footerItems);
+        assertEquals(HighlightMode.RECTANGLE, decoded.mode);
+        assertTrue(TemplateCodec.sameSettings(settings, decodeSettings(encoded)));
+    }
+
+    @Test
+    void rejectsARedactionOfTheFooter() {
+        Settings settings = new Settings();
+        settings.redactions.add(RedactionRule.create("x", RuleTarget.REQUEST, RedactionMode.REPLACE, MatchMode.STRING));
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        String footer = encoded.replace("\"type\": \"pattern\"", "\"type\": \"footer\", \"items\": [\"time\"]");
+        assertTrue(footer.contains("\"footer\""), footer);
+        assertThrows(IllegalArgumentException.class, () -> TemplateCodec.decode(footer));
     }
 
     @Test

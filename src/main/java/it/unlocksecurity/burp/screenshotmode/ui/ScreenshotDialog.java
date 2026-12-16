@@ -575,8 +575,7 @@ final class ScreenshotDialog extends JDialog {
                 palette,
                 host.editorFont().get(),
                 host.displayFont().get(),
-                settings.showTimestamp ? ContentPanel.timestamp(data) : null,
-                settings.showResponseInfo ? ContentPanel.responseInfo(data) : null
+                ContentPanel.Footer.of(data, settings)
             );
         } catch (RuntimeException | StackOverflowError e) {
             // Runs on the Swing thread: report it in the extension's error log rather than Burp's.

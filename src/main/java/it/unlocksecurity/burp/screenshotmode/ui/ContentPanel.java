@@ -1,11 +1,14 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
+import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
 import it.unlocksecurity.burp.screenshotmode.model.Rule;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
+import it.unlocksecurity.burp.screenshotmode.model.RuleType;
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.TextSizeMode;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
@@ -72,8 +75,12 @@ final class ContentPanel extends JPanel {
     private final MessagePane responsePane = new MessagePane("Response", RuleTarget.RESPONSE);
     private final PlainSplitPane split = new PlainSplitPane(requestPane, responsePane);
     private final JPanel footer = new JPanel(new BorderLayout(16, 0));
-    private final JLabel timestampLabel = new JLabel();
-    private final JLabel responseInfoLabel = new JLabel();
+    private final FooterLabel timeLabel = new FooterLabel(FooterItem.TIME);
+    private final FooterLabel sizeLabel = new FooterLabel(FooterItem.SIZE);
+    private final JLabel separatorLabel = new JLabel("|");
+    private final FooterLabel roundTripLabel = new FooterLabel(FooterItem.ROUND_TRIP);
+    /** Whether the footer shows under the only part shown, for the footer rules. */
+    private boolean footerWithPart;
 
     /** The only part shown, or {@code null} for the whole screenshot. */
     private RuleTarget only;
@@ -129,8 +136,31 @@ final class ContentPanel extends JPanel {
             }
         );
 
-        footer.add(timestampLabel, BorderLayout.WEST);
-        footer.add(responseInfoLabel, BorderLayout.EAST);
+        footer.add(timeLabel, BorderLayout.WEST);
+        JPanel responseInfo = new JPanel();
+        responseInfo.setLayout(new javax.swing.BoxLayout(responseInfo, javax.swing.BoxLayout.X_AXIS));
+        responseInfo.setOpaque(false);
+        responseInfo.add(sizeLabel);
+        // Its own room on both sides, as an item's padding may hold the outline of a highlight.
+        separatorLabel.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+        responseInfo.add(separatorLabel);
+        responseInfo.add(roundTripLabel);
+        footer.add(responseInfo, BorderLayout.EAST);
+        for (FooterLabel label : footerLabels()) {
+            label.addMouseListener(
+                new MouseAdapter() {
+                    @Override
+                    public void mousePressed(MouseEvent e) {
+                        showFooterMenu(e, label);
+                    }
+
+                    @Override
+                    public void mouseReleased(MouseEvent e) {
+                        showFooterMenu(e, label);
+                    }
+                }
+            );
+        }
 
         split.onDoubleClick = this::splitEvenly;
         requestPane.setSplitEvenly(this);
@@ -162,6 +192,24 @@ final class ContentPanel extends JPanel {
         add(footer, BorderLayout.SOUTH);
     }
 
+    private List<FooterLabel> footerLabels() {
+        return List.of(timeLabel, sizeLabel, roundTripLabel);
+    }
+
+    /** Right-click on an item of the footer offers to highlight it. */
+    private void showFooterMenu(MouseEvent e, FooterLabel label) {
+        if (!e.isPopupTrigger()) {
+            return;
+        }
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem highlight = new javax.swing.JMenuItem(MessagePane.SelectionAction.HIGHLIGHT_FOOTER.label);
+        highlight.addActionListener(event ->
+            selectionListener.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_FOOTER, label.item.id(), null, 0)
+        );
+        menu.add(highlight);
+        menu.show(label, e.getX(), e.getY());
+    }
+
     void setSelectionListener(MessagePane.SelectionListener listener) {
         selectionListener = listener;
         requestPane.setSelectionListener(listener);
@@ -183,6 +231,11 @@ final class ContentPanel extends JPanel {
      */
     void showOnly(RuleTarget part) {
         only = part;
+    }
+
+    /** With {@link #showOnly} a part, shows the footer under it too, from the next {@link #render}. */
+    void showFooterWithPart(boolean shown) {
+        footerWithPart = shown;
     }
 
     void setSplitRatio(double ratio) {
@@ -276,8 +329,41 @@ final class ContentPanel extends JPanel {
     }
 
     /**
+     * The items of the footer, each {@code null} when not shown.
+     *
+     * @param time      when the request was sent
+     * @param size      the size of the response
+     * @param roundTrip how long the response took
+     */
+    record Footer(String time, String size, String roundTrip) {
+        static final Footer NONE = new Footer(null, null, null);
+
+        /** The items {@code settings} show of what {@code data} knows. */
+        static Footer of(MessageData data, Settings settings) {
+            boolean info = settings.showResponseInfo && data.responseLength() != null;
+            return new Footer(
+                settings.showTimestamp ? timestamp(data) : null,
+                info ? NumberFormat.getIntegerInstance().format(data.responseLength()) + " bytes" : null,
+                info && data.roundtripMillis() != null ? data.roundtripMillis() + "ms" : null
+            );
+        }
+
+        String text(FooterItem item) {
+            return switch (item) {
+                case TIME -> time;
+                case SIZE -> size;
+                case ROUND_TRIP -> roundTrip;
+            };
+        }
+
+        boolean isEmpty() {
+            return time == null && size == null && roundTrip == null;
+        }
+    }
+
+    /**
      * @param timestamp    shown in the footer when not {@code null}
-     * @param responseInfo shown in the footer when not {@code null}
+     * @param responseInfo shown in the footer when not {@code null}, as one item
      */
     void render(
         MessageData data,
@@ -288,6 +374,11 @@ final class ContentPanel extends JPanel {
         String timestamp,
         String responseInfo
     ) {
+        render(data, settings, palette, burpMono, burpUi, new Footer(timestamp, responseInfo, null));
+    }
+
+    void render(MessageData data, Settings settings, Palette palette, Font burpMono, Font burpUi, Footer footerItems) {
+        Footer items = footerItems == null ? Footer.NONE : footerItems;
         Font mono = burpMono;
         Font ui = burpUi;
         if (settings.textSizeMode == TextSizeMode.CUSTOM) {
@@ -373,21 +464,49 @@ final class ContentPanel extends JPanel {
             split.setDividerSize(dividerSize);
             SwingUtilities.invokeLater(this::applySplitRatio);
         }
-        footer.setVisible(only == null && (timestamp != null || responseInfo != null));
+        footer.setVisible((only == null || footerWithPart) && !items.isEmpty());
         footer.setBackground(palette.background());
+        // The items' own padding makes up the rest, so the text sits where it did before they could be highlighted.
         footer.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, palette.border()),
-                BorderFactory.createEmptyBorder(4, 12, 4, 12)
+                BorderFactory.createEmptyBorder(
+                    4 - FooterLabel.PADDING,
+                    12 - FooterLabel.PADDING,
+                    4 - FooterLabel.PADDING,
+                    12 - FooterLabel.PADDING
+                )
             )
         );
         Font small = ui.deriveFont(ui.getSize2D() - 1);
-        for (JLabel label : new JLabel[] { timestampLabel, responseInfoLabel }) {
+        separatorLabel.setFont(small);
+        separatorLabel.setForeground(palette.muted());
+        separatorLabel.setVisible(items.size() != null && items.roundTrip() != null);
+        for (FooterLabel label : footerLabels()) {
+            String text = items.text(label.item);
             label.setFont(small);
             label.setForeground(palette.muted());
+            label.setText(text == null ? "" : text);
+            label.setVisible(text != null);
+            label.setMarks(
+                text == null
+                    ? List.of()
+                    : settings.highlights
+                          .stream()
+                          .filter(rule -> rule.appliesTo(label.item))
+                          .toList()
+            );
         }
-        timestampLabel.setText(timestamp == null ? "" : timestamp);
-        responseInfoLabel.setText(responseInfo == null ? "" : responseInfo);
+        // What each footer rule marks of the items this footer has, whether or not it is on screen.
+        for (HighlightRule rule : settings.highlights) {
+            if (rule.enabled && rule.type == RuleType.FOOTER) {
+                int marked = (int) rule.footerItems
+                    .stream()
+                    .filter(item -> items.text(item) != null)
+                    .count();
+                ruleStatuses.merge(rule, new RuleStatus(marked, null, null), ContentPanel::combine);
+            }
+        }
 
         revalidate();
         repaint();
@@ -476,6 +595,19 @@ final class ContentPanel extends JPanel {
         return data.requestTime() == null
             ? null
             : TIMESTAMP.format(data.requestTime().withZoneSameInstant(ZoneId.systemDefault()));
+    }
+
+    /** The items of the footer, for tests. */
+    FooterLabel footerLabel(FooterItem item) {
+        return switch (item) {
+            case TIME -> timeLabel;
+            case SIZE -> sizeLabel;
+            case ROUND_TRIP -> roundTripLabel;
+        };
+    }
+
+    JComponent footer() {
+        return footer;
     }
 
     /** The footer's response size and round-trip time, or {@code null} without a response. */

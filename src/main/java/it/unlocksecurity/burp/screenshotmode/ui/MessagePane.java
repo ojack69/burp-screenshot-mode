@@ -1,5 +1,6 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
@@ -33,27 +34,38 @@ final class MessagePane extends JPanel {
 
     enum SelectionAction {
         /** On the selected text. */
-        HIGHLIGHT("Highlight", false),
+        HIGHLIGHT("Highlight", Scope.SELECTION),
         /** Only where it is selected, when the selected text shows more than once. */
-        HIGHLIGHT_OCCURRENCE("Highlight this occurrence", false),
-        REDACT("Redact", false),
+        HIGHLIGHT_OCCURRENCE("Highlight this occurrence", Scope.SELECTION),
+        REDACT("Redact", Scope.SELECTION),
         /** On the header line under the pointer. */
-        HIDE_HEADER("Hide header", true),
-        REDACT_HEADER("Redact header value", true),
-        HIGHLIGHT_HEADER("Highlight header", true);
+        HIDE_HEADER("Hide header", Scope.HEADER),
+        REDACT_HEADER("Redact header value", Scope.HEADER),
+        HIGHLIGHT_HEADER("Highlight header", Scope.HEADER),
+        /** On the item of the footer under the pointer, whose {@link FooterItem#id()} is the text. */
+        HIGHLIGHT_FOOTER("Highlight", Scope.FOOTER);
+
+        /** What the action is offered on. */
+        enum Scope {
+            SELECTION,
+            HEADER,
+            FOOTER,
+        }
 
         final String label;
-        final boolean onHeader;
+        final Scope scope;
 
-        SelectionAction(String label, boolean onHeader) {
+        SelectionAction(String label, Scope scope) {
             this.label = label;
-            this.onHeader = onHeader;
+            this.scope = scope;
         }
     }
 
     interface SelectionListener {
         /**
-         * @param text       the selected text, or the header name for the actions on a header
+         * @param text       the selected text, the header name for the actions on a header, or the id of the footer
+         *     item for {@link SelectionAction#HIGHLIGHT_FOOTER}
+         * @param target     where the text is; {@code null} for the footer
          * @param occurrence for {@link SelectionAction#HIGHLIGHT_OCCURRENCE}, which match of the text is selected,
          *     counted from 1; 0 for the other actions
          */
@@ -309,7 +321,10 @@ final class MessagePane extends JPanel {
         int occurrence = selected == null || selected.isEmpty() ? 0 : occurrence(view, selected, target);
         JPopupMenu menu = new JPopupMenu();
         for (SelectionAction action : SelectionAction.values()) {
-            String text = action.onHeader ? header : selected;
+            if (action.scope == SelectionAction.Scope.FOOTER) {
+                continue;
+            }
+            String text = action.scope == SelectionAction.Scope.HEADER ? header : selected;
             if (text == null || text.isEmpty()) {
                 continue;
             }

@@ -2,10 +2,12 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
+import it.unlocksecurity.burp.screenshotmode.model.Labeled;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
@@ -287,6 +289,20 @@ final class SettingsForm extends JPanel {
                 headers.reload();
                 onChange.run();
             }
+            case HIGHLIGHT_FOOTER -> {
+                FooterItem item = Labeled.fromId(FooterItem.class, selected);
+                // A footer rule already marking the item is the one to change, as for a header.
+                HighlightRule existing = settings.highlights
+                    .stream()
+                    .filter(rule -> rule.type == RuleType.FOOTER && rule.footerItems.contains(item))
+                    .findFirst()
+                    .orElse(null);
+                if (existing != null) {
+                    showRule(existing);
+                } else {
+                    highlightList.addFirst(settings.styleNew(HighlightRule.forFooter(java.util.Set.of(item))), false);
+                }
+            }
             case REDACT_HEADER, HIGHLIGHT_HEADER -> {
                 boolean redaction = action == MessagePane.SelectionAction.REDACT_HEADER;
                 Rule existing = headers.existingRule(List.of(selected), redaction);
@@ -299,6 +315,11 @@ final class SettingsForm extends JPanel {
                 }
             }
         }
+    }
+
+    /** Told of the rule opened in the Rules tab, or {@code null} when none is open. */
+    void setOpenRuleListener(java.util.function.Consumer<Rule> listener) {
+        expansion.setListener(listener);
     }
 
     /** Takes what the rules changed in the header lines of the message on screen. */
@@ -364,11 +385,14 @@ final class SettingsForm extends JPanel {
             "Highlights",
             "No highlights yet. Add one with + or right-click selected text in the preview.",
             settings.highlights,
+            List.of(RuleType.HEADER, RuleType.PATTERN, RuleType.FOOTER),
             type ->
                 settings.styleNew(
-                    type == RuleType.HEADER
-                        ? HighlightRule.forHeaders(List.of())
-                        : HighlightRule.create("", RuleTarget.REQUEST, MatchMode.REGEX)
+                    switch (type) {
+                        case HEADER -> HighlightRule.forHeaders(List.of());
+                        case PATTERN -> HighlightRule.create("", RuleTarget.REQUEST, MatchMode.REGEX);
+                        case FOOTER -> HighlightRule.forFooter(java.util.Set.of());
+                    }
                 ),
             (rule, fields) -> RuleList.highlightEditor(rule, fields, catalog),
             expansion,

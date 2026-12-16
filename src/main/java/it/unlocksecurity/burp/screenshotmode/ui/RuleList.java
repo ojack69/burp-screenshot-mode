@@ -1,5 +1,6 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
@@ -76,6 +77,7 @@ final class RuleList<R extends Rule> extends JPanel {
 
         private final List<RuleList<?>> lists = new ArrayList<>();
         private Rule open;
+        private Consumer<Rule> listener = rule -> {};
 
         Rule open() {
             return open;
@@ -84,6 +86,12 @@ final class RuleList<R extends Rule> extends JPanel {
         void open(Rule rule) {
             open = rule;
             lists.forEach(RuleList::updateExpansion);
+            listener.accept(rule);
+        }
+
+        /** Told of the rule opened, or {@code null} when every rule is closed. */
+        void setListener(Consumer<Rule> listener) {
+            this.listener = listener;
         }
     }
 
@@ -116,6 +124,31 @@ final class RuleList<R extends Rule> extends JPanel {
         Runnable onChange,
         Font mono
     ) {
+        this(
+            title,
+            emptyText,
+            rules,
+            List.of(RuleType.HEADER, RuleType.PATTERN),
+            factory,
+            editor,
+            expansion,
+            onChange,
+            mono
+        );
+    }
+
+    /** @param types the kinds of rule the + button offers, in its menu's order */
+    RuleList(
+        String title,
+        String emptyText,
+        List<R> rules,
+        List<RuleType> types,
+        Function<RuleType, R> factory,
+        Editor<R> editor,
+        Expansion expansion,
+        Runnable onChange,
+        Font mono
+    ) {
         super(new BorderLayout());
         this.rules = rules;
         this.factory = factory;
@@ -128,13 +161,13 @@ final class RuleList<R extends Rule> extends JPanel {
         setOpaque(false);
 
         JButton add = Widgets.iconButton(Widgets.Glyph.PLUS, "Add rule", () -> {});
-        JPopupMenu types = new JPopupMenu();
-        for (RuleType type : List.of(RuleType.HEADER, RuleType.PATTERN)) {
+        JPopupMenu typeMenu = new JPopupMenu();
+        for (RuleType type : types) {
             JMenuItem item = new JMenuItem(type.label());
             item.addActionListener(event -> addRule(type));
-            types.add(item);
+            typeMenu.add(item);
         }
-        add.addActionListener(event -> types.show(add, 0, add.getHeight()));
+        add.addActionListener(event -> typeMenu.show(add, 0, add.getHeight()));
         add.getAccessibleContext().setAccessibleName("Add " + title.toLowerCase() + " rule");
         content.setOpaque(false);
         content.add(box, BorderLayout.CENTER);
@@ -246,7 +279,18 @@ final class RuleList<R extends Rule> extends JPanel {
         if (rule.type == RuleType.HEADER) {
             return rule.headers.isEmpty() ? "No headers yet" : String.join(", ", rule.headers);
         }
+        if (rule.type == RuleType.FOOTER) {
+            return rule.footerItems.isEmpty() ? "No items yet" : footerItems(rule);
+        }
         return rule.regex.isEmpty() ? "No pattern yet" : rule.regex;
+    }
+
+    /** The footer items of a footer rule, in the footer's order, such as "Time, Round trip". */
+    private static String footerItems(Rule rule) {
+        return String.join(
+            ", ",
+            Arrays.stream(FooterItem.values()).filter(rule.footerItems::contains).map(FooterItem::label).toList()
+        );
     }
 
     /** Where the rule applies and what it does, such as "Header · X-Api-Key and 4 more · Replace". */
@@ -262,6 +306,11 @@ final class RuleList<R extends Rule> extends JPanel {
                           ? rule.headers.getFirst()
                           : rule.headers.getFirst() + " and " + (rule.headers.size() - 1) + " more"
                 );
+            }
+        } else if (rule.type == RuleType.FOOTER) {
+            parts.add("Footer");
+            if (!rule.name.isBlank()) {
+                parts.add(rule.footerItems.isEmpty() ? "no items" : footerItems(rule));
             }
         } else if (rule.targets.isEmpty()) {
             parts.add("Applies nowhere");
@@ -287,6 +336,10 @@ final class RuleList<R extends Rule> extends JPanel {
                     (highlight.mode == HighlightMode.RECTANGLE ? "Box the whole line" : "Highlight the whole line") +
                     block
                 );
+            }
+            if (rule.type == RuleType.FOOTER) {
+                // One line: a block changes nothing.
+                return highlight.mode.label();
             }
             return highlight.mode.label() + block;
         }
@@ -390,11 +443,17 @@ final class RuleList<R extends Rule> extends JPanel {
         /** Updates the title, summary and swatch after an edit. */
         void refresh() {
             boolean named = !rule.name.isBlank();
-            boolean empty = !named && (rule.type == RuleType.HEADER ? rule.headers.isEmpty() : rule.regex.isEmpty());
+            boolean empty =
+                !named &&
+                switch (rule.type) {
+                    case HEADER -> rule.headers.isEmpty();
+                    case PATTERN -> rule.regex.isEmpty();
+                    case FOOTER -> rule.footerItems.isEmpty();
+                };
             title.setText(title(rule));
             Font base = UIManager.getFont("Label.font");
             title.setFont(
-                named || rule.type == RuleType.HEADER || empty
+                named || rule.type != RuleType.PATTERN || empty
                     ? base.deriveFont(empty ? Font.PLAIN : Font.BOLD)
                     : mono.deriveFont(base.getSize2D())
             );
@@ -421,6 +480,8 @@ final class RuleList<R extends Rule> extends JPanel {
                 pill.show("Off", Pill.Style.OUTLINE, "The rule is off");
             } else if (rule.type == RuleType.PATTERN && rule.targets.isEmpty()) {
                 pill.show("Off", Pill.Style.OUTLINE, "The rule applies nowhere");
+            } else if (rule.type == RuleType.FOOTER && rule.footerItems.isEmpty()) {
+                pill.show("Off", Pill.Style.OUTLINE, "The rule marks no item");
             } else if (status == null) {
                 pill.setVisible(false);
             } else if (status.failed()) {
@@ -821,6 +882,9 @@ final class RuleList<R extends Rule> extends JPanel {
                 }
             )
         );
+        if (rule.type == RuleType.FOOTER) {
+            return;
+        }
         JCheckBox block = checkBox("One block", rule.block, value -> {
             rule.block = value;
             fields.changed();
@@ -935,6 +999,10 @@ final class RuleList<R extends Rule> extends JPanel {
             fields.add("Headers", row, headers);
             return () -> {};
         }
+        if (rule.type == RuleType.FOOTER) {
+            footerFields(rule, fields);
+            return () -> {};
+        }
 
         JTextArea pattern = patternField(rule, fields.mono());
         pattern.getAccessibleContext().setAccessibleName("Pattern");
@@ -1029,6 +1097,35 @@ final class RuleList<R extends Rule> extends JPanel {
         fields.add("Applies to", targets);
         fields.addUnder(nowhere, 3);
         return groupsRow;
+    }
+
+    /** The items of the footer a footer rule marks, as the places of a pattern rule are ticked. */
+    private static void footerFields(Rule rule, RuleList<?>.Fields fields) {
+        JTextArea none = Widgets.wrappingHint("Tick at least one: the rule marks nothing now.", 260);
+        none.setForeground(Widgets.errorColor());
+        none.setVisible(rule.footerItems.isEmpty());
+        // Wraps rather than cutting the last items off in a narrow sidebar.
+        JPanel items = new JPanel(new WrapLayout(10, 2, true));
+        items.setOpaque(false);
+        for (FooterItem item : FooterItem.values()) {
+            JCheckBox box = new JCheckBox(item.label(), rule.footerItems.contains(item));
+            box.setOpaque(false);
+            box.addActionListener(event -> {
+                if (box.isSelected()) {
+                    rule.footerItems.add(item);
+                } else {
+                    rule.footerItems.remove(item);
+                }
+                none.setVisible(rule.footerItems.isEmpty());
+                fields.changed();
+            });
+            if (items.getComponentCount() == 0) {
+                fields.focusFirst(box);
+            }
+            items.add(box);
+        }
+        fields.add("Items", items);
+        fields.addUnder(none, 3);
     }
 
     /** The catalog's groups, each a submenu of its headers, checked when the rule names them. */

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
@@ -71,6 +72,24 @@ class SettingsFormSelectionTest {
         settings.newHighlightMode = HighlightMode.HIGHLIGHT;
         form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "role", RuleTarget.RESPONSE, 0);
         assertFalse(settings.highlights.getFirst().block, "the default is for rectangles only");
+    }
+
+    @Test
+    void highlightsAFooterItemOnceInTheNewHighlightsStyle() {
+        settings.newHighlightMode = HighlightMode.RECTANGLE;
+        int count = settings.highlights.size();
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_FOOTER, FooterItem.ROUND_TRIP.id(), null, 0);
+        HighlightRule rule = settings.highlights.getFirst();
+        assertEquals(count + 1, settings.highlights.size());
+        assertEquals(RuleType.FOOTER, rule.type);
+        assertEquals(java.util.Set.of(FooterItem.ROUND_TRIP), rule.footerItems);
+        assertEquals(HighlightMode.RECTANGLE, rule.mode);
+        assertTrue(form.highlightList().row(rule).isExpanded());
+
+        form.highlightList().reload();
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_FOOTER, FooterItem.ROUND_TRIP.id(), null, 0);
+        assertEquals(count + 1, settings.highlights.size(), "the rule that already marks it opens instead");
+        assertTrue(form.highlightList().row(rule).isExpanded());
     }
 
     @Test
