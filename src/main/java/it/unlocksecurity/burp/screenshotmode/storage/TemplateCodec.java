@@ -193,11 +193,15 @@ public final class TemplateCodec {
         object.add("highlights", highlights);
         if (
             settings.newHighlightMode != HighlightMode.HIGHLIGHT ||
-            !settings.newHighlightColor.equals(HighlightRule.DEFAULT_COLOR)
+            !settings.newHighlightColor.equals(HighlightRule.DEFAULT_COLOR) ||
+            settings.newHighlightBlock
         ) {
             JsonObject style = new JsonObject();
             style.addProperty("mode", settings.newHighlightMode.id());
             style.addProperty("color", settings.newHighlightColor);
+            if (settings.newHighlightBlock) {
+                style.addProperty("block", true);
+            }
             object.add("newHighlight", style);
         }
 
@@ -564,6 +568,7 @@ public final class TemplateCodec {
         if (color != null && isString(color) && color.getAsString().matches("#[0-9a-fA-F]{6}")) {
             settings.newHighlightColor = color.getAsString().toLowerCase(java.util.Locale.ROOT);
         }
+        settings.newHighlightBlock = optionalBoolean(style, "block", false);
     }
 
     private static HighlightRule parseHighlight(JsonObject object) {

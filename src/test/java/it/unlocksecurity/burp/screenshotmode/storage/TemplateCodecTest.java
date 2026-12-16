@@ -416,10 +416,12 @@ class TemplateCodecTest {
 
         settings.newHighlightMode = HighlightMode.RECTANGLE;
         settings.newHighlightColor = "#ff0000";
+        settings.newHighlightBlock = true;
         String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
         Settings decoded = decodeSettings(encoded);
         assertEquals(HighlightMode.RECTANGLE, decoded.newHighlightMode, "round trip");
         assertEquals("#ff0000", decoded.newHighlightColor, "round trip");
+        assertTrue(decoded.newHighlightBlock, "round trip");
 
         Settings odd = decodeSettings(
             v3(

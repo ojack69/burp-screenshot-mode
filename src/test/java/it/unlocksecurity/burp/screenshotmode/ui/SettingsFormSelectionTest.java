@@ -1,6 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
@@ -58,6 +59,18 @@ class SettingsFormSelectionTest {
             assertEquals(HighlightMode.RECTANGLE, rule.mode);
             assertEquals("#ff0000", rule.color);
         }
+    }
+
+    @Test
+    void makesNewRectanglesOneBlockWhenAsked() {
+        settings.newHighlightMode = HighlightMode.RECTANGLE;
+        settings.newHighlightBlock = true;
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "admin", RuleTarget.RESPONSE, 0);
+        assertTrue(settings.highlights.getFirst().block);
+
+        settings.newHighlightMode = HighlightMode.HIGHLIGHT;
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "role", RuleTarget.RESPONSE, 0);
+        assertFalse(settings.highlights.getFirst().block, "the default is for rectangles only");
     }
 
     @Test

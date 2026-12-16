@@ -53,6 +53,8 @@ public final class Settings {
     public HighlightMode newHighlightMode = HighlightMode.HIGHLIGHT;
     /** The color a new highlight starts with, as "#rrggbb". */
     public String newHighlightColor = HighlightRule.DEFAULT_COLOR;
+    /** Whether a new rectangle marks a match over several rows as one block; only with {@link HighlightMode#RECTANGLE}. */
+    public boolean newHighlightBlock = false;
     public List<RedactionRule> redactions = new ArrayList<>();
     public boolean showTimestamp = false;
     public boolean showResponseInfo = true;
@@ -113,6 +115,7 @@ public final class Settings {
     public HighlightRule styleNew(HighlightRule rule) {
         rule.mode = newHighlightMode;
         rule.color = newHighlightColor;
+        rule.block = newHighlightMode == HighlightMode.RECTANGLE && newHighlightBlock;
         return rule;
     }
 
@@ -124,8 +127,23 @@ public final class Settings {
         highlights.addAll(otherHighlights);
         redactions.clear();
         redactions.addAll(otherRedactions);
+        copyNewHighlight(other);
+    }
+
+    /** Takes the style of new highlights from {@code other}. */
+    public void copyNewHighlight(Settings other) {
         newHighlightMode = other.newHighlightMode;
         newHighlightColor = other.newHighlightColor;
+        newHighlightBlock = other.newHighlightBlock;
+    }
+
+    /** Whether new highlights start with the same style as {@code other}'s. */
+    public boolean sameNewHighlight(Settings other) {
+        return (
+            newHighlightMode == other.newHighlightMode &&
+            newHighlightColor.equals(other.newHighlightColor) &&
+            newHighlightBlock == other.newHighlightBlock
+        );
     }
 
     /** How many settings of the Appearance tab differ from {@code other}'s. */

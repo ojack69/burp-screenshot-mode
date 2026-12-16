@@ -102,6 +102,7 @@ class SettingsTest {
         other.disposition = Disposition.VERTICAL;
         other.newHighlightMode = HighlightMode.RECTANGLE;
         other.newHighlightColor = "#ff0000";
+        other.newHighlightBlock = true;
         RedactionRule rule = named("Tokens", "t");
         other.redactions.add(rule);
 
@@ -119,6 +120,7 @@ class SettingsTest {
         assertEquals(Disposition.VERTICAL, settings.disposition);
         assertEquals(HighlightMode.RECTANGLE, settings.newHighlightMode);
         assertEquals("#ff0000", settings.newHighlightColor);
+        assertTrue(settings.newHighlightBlock);
         assertEquals(0, settings.appearanceChanges(other));
     }
 }

@@ -4,6 +4,7 @@ import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
+import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
@@ -404,12 +405,23 @@ final class SettingsForm extends JPanel {
     /** The style new highlights start with, built again to show the current one. */
     private void showNewHighlightStyle() {
         newHighlightStyle.removeAll();
+        // How a new rectangle marks a match over several lines: shown with Rectangle only.
+        JCheckBox block = new JCheckBox("One block across lines", settings.newHighlightBlock);
+        block.setOpaque(false);
+        block.getAccessibleContext().setAccessibleName("New rectangles as one block across lines");
+        block.setVisible(settings.newHighlightMode == HighlightMode.RECTANGLE);
+        block.addActionListener(event -> {
+            settings.newHighlightBlock = block.isSelected();
+            onChange.run();
+        });
         JPanel style = RuleList.highlightStyle(
             settings.newHighlightMode,
             settings.newHighlightColor,
             "New highlight",
             value -> {
                 settings.newHighlightMode = value;
+                block.setVisible(value == HighlightMode.RECTANGLE);
+                newHighlightStyle.revalidate();
                 onChange.run();
             },
             value -> {
@@ -426,6 +438,8 @@ final class SettingsForm extends JPanel {
         row.add(label);
         row.add(style);
         newHighlightStyle.add(row, BorderLayout.CENTER);
+        block.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        newHighlightStyle.add(block, BorderLayout.SOUTH);
         newHighlightStyle.revalidate();
         newHighlightStyle.repaint();
     }
@@ -490,8 +504,7 @@ final class SettingsForm extends JPanel {
         boolean rules =
             changed != null ||
             settings.highlights.size() != before.highlights.size() ||
-            settings.newHighlightMode != before.newHighlightMode ||
-            !settings.newHighlightColor.equals(before.newHighlightColor) ||
+            !settings.sameNewHighlight(before) ||
             settings.redactions.size() != before.redactions.size();
         Settings sameHeaders = settings.copy();
         sameHeaders.headers = before.headers;
@@ -625,8 +638,7 @@ final class SettingsForm extends JPanel {
         Settings same = settings.copy();
         same.highlights = parent.settings.highlights;
         same.redactions = parent.settings.redactions;
-        same.newHighlightMode = parent.settings.newHighlightMode;
-        same.newHighlightColor = parent.settings.newHighlightColor;
+        same.copyNewHighlight(parent.settings);
         restoreRules.setEnabled(!TemplateCodec.sameSettings(settings, same));
         restoreRules.setToolTipText("Add back the rules of " + parent.name + ", or replace yours with them");
 
@@ -696,8 +708,7 @@ final class SettingsForm extends JPanel {
             settings.highlights.addAll(parent.settings.highlights);
             settings.redactions.clear();
             settings.redactions.addAll(parent.settings.redactions);
-            settings.newHighlightMode = parent.settings.newHighlightMode;
-            settings.newHighlightColor = parent.settings.newHighlightColor;
+            settings.copyNewHighlight(parent.settings);
         } else {
             return;
         }

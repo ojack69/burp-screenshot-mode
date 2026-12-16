@@ -236,8 +236,9 @@ template import/export) run through `Widgets.inBackground`, a `SwingWorker` that
   (`ContentPanel.splitEvenly`: a double-click on the divider, or the messages' right-click menu), which is offered only
   where fitting to the content doesn't set the split (`ContentPanel.canSplitEvenly`: Fit to content sets the width
   side by side, the height stacked).
-- `Settings.newHighlightMode` and `newHighlightColor`, set in the "New highlights" row at the top of the Rules tab's
-  highlights, are the style every new highlight starts with (`Settings.styleNew`, applied by `SettingsForm` wherever
+- `Settings.newHighlightMode`, `newHighlightColor` and `newHighlightBlock` (One block across lines, shown and applied
+  with Rectangle only), set in the "New highlights" row at the top of the Rules tab's highlights, are the style every
+  new highlight starts with (`Settings.styleNew`, applied by `SettingsForm` wherever
   a highlight is added: +, the preview's right-click menu, the Headers tab). Stored in templates as `newHighlight`
   only when not the default (Highlight, yellow).
 - `SettingsForm` mutates a `Settings` in place, in three tabs (Rules, Headers, Appearance), and is the sidebar of both
