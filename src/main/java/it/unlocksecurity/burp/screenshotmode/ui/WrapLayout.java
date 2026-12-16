@@ -15,9 +15,19 @@ final class WrapLayout extends FlowLayout {
     /** The height last asked of the parent, so it is asked once per change and never in a loop. */
     private int requestedHeight = -1;
     private final boolean wantsOneRow;
+    /** Whether the gaps are also left around the components, as {@link FlowLayout} does, or only between them. */
+    private final boolean edgeGaps;
 
     WrapLayout(int hgap, int vgap) {
         this(hgap, vgap, false);
+    }
+
+    /**
+     * A row of controls in a form, starting where the other fields of the form start: the gaps are only between the
+     * controls and between the rows they wrap into, never around them. It prefers one row, as {@code wantsOneRow}.
+     */
+    static WrapLayout formRow(int hgap, int vgap) {
+        return new WrapLayout(hgap, vgap, true, false);
     }
 
     /**
@@ -26,8 +36,18 @@ final class WrapLayout extends FlowLayout {
      *                    to its widest component, wrapping the rest.
      */
     WrapLayout(int hgap, int vgap, boolean wantsOneRow) {
+        this(hgap, vgap, wantsOneRow, true);
+    }
+
+    private WrapLayout(int hgap, int vgap, boolean wantsOneRow, boolean edgeGaps) {
         super(FlowLayout.LEFT, hgap, vgap);
         this.wantsOneRow = wantsOneRow;
+        this.edgeGaps = edgeGaps;
+    }
+
+    /** The gap left around the components, on the left and right. */
+    private int edge() {
+        return edgeGaps ? getHgap() : 0;
     }
 
     /**
@@ -36,14 +56,18 @@ final class WrapLayout extends FlowLayout {
      */
     @Override
     public void layoutContainer(Container target) {
-        super.layoutContainer(target);
+        if (edgeGaps) {
+            super.layoutContainer(target);
+        } else {
+            layOutWithoutEdges(target);
+        }
         // A component wider than a row would be cut off: give it the row's width instead, so one that wraps, such as
         // a group of buttons, wraps inside it. It already sits on a row of its own.
         Insets insets = target.getInsets();
-        int rowWidth = target.getWidth() - insets.left - insets.right - getHgap() * 2;
+        int rowWidth = target.getWidth() - insets.left - insets.right - edge() * 2;
         for (Component component : target.getComponents()) {
             if (component.isVisible() && rowWidth > 0 && component.getWidth() > rowWidth) {
-                component.setBounds(insets.left + getHgap(), component.getY(), rowWidth, component.getHeight());
+                component.setBounds(insets.left + edge(), component.getY(), rowWidth, component.getHeight());
             }
         }
         int height = preferredLayoutSize(target).height;
@@ -52,6 +76,44 @@ final class WrapLayout extends FlowLayout {
         } else if (height != requestedHeight && target instanceof JComponent component) {
             requestedHeight = height;
             SwingUtilities.invokeLater(component::revalidate);
+        }
+    }
+
+    /** As {@link FlowLayout#layoutContainer} with left alignment, without the gaps around the components. */
+    private void layOutWithoutEdges(Container target) {
+        synchronized (target.getTreeLock()) {
+            Insets insets = target.getInsets();
+            int right = target.getWidth() - insets.right;
+            int y = insets.top;
+            java.util.List<Component> row = new java.util.ArrayList<>();
+            int x = insets.left;
+            int rowHeight = 0;
+            for (Component component : target.getComponents()) {
+                if (!component.isVisible()) {
+                    continue;
+                }
+                Dimension size = component.getPreferredSize();
+                if (!row.isEmpty() && x + size.width > right) {
+                    placeRow(row, y, rowHeight);
+                    y += rowHeight + getVgap();
+                    row.clear();
+                    x = insets.left;
+                    rowHeight = 0;
+                }
+                component.setSize(size);
+                component.setLocation(x, y);
+                row.add(component);
+                x += size.width + getHgap();
+                rowHeight = Math.max(rowHeight, size.height);
+            }
+            placeRow(row, y, rowHeight);
+        }
+    }
+
+    /** Centres the components of a row vertically in it, as {@link FlowLayout} does. */
+    private static void placeRow(java.util.List<Component> row, int y, int rowHeight) {
+        for (Component component : row) {
+            component.setLocation(component.getX(), y + (rowHeight - component.getHeight()) / 2);
         }
     }
 
@@ -75,9 +137,9 @@ final class WrapLayout extends FlowLayout {
                 }
             }
             Insets insets = target.getInsets();
-            minimum.width = widest + insets.left + insets.right + getHgap() * 2;
+            minimum.width = widest + insets.left + insets.right + edge() * 2;
         } else {
-            minimum.width -= getHgap() + 1;
+            minimum.width -= edge() + 1;
         }
         return minimum;
     }
@@ -97,7 +159,9 @@ final class WrapLayout extends FlowLayout {
             int hgap = getHgap();
             int vgap = getVgap();
             Insets insets = target.getInsets();
-            int maxWidth = targetWidth - (insets.left + insets.right + hgap * 2);
+            int edge = edge();
+            int vedge = edgeGaps ? vgap : 0;
+            int maxWidth = targetWidth - (insets.left + insets.right + edge * 2);
 
             Dimension dimension = new Dimension(0, 0);
             int rowWidth = 0;
@@ -107,7 +171,10 @@ final class WrapLayout extends FlowLayout {
                     continue;
                 }
                 Dimension size = preferred ? component.getPreferredSize() : component.getMinimumSize();
-                if (rowWidth + size.width > maxWidth) {
+                // As the components are placed: FlowLayout leaves the gap out of what fits (the gaps around the row
+                // make up for it), a form row counts it, or a row that just doesn't fit would count as fitting.
+                int gap = rowWidth != 0 && !edgeGaps ? hgap : 0;
+                if (rowWidth + gap + size.width > maxWidth) {
                     addRow(dimension, rowWidth, rowHeight);
                     rowWidth = 0;
                     rowHeight = 0;
@@ -120,14 +187,14 @@ final class WrapLayout extends FlowLayout {
             }
             addRow(dimension, rowWidth, rowHeight);
 
-            dimension.width += insets.left + insets.right + hgap * 2;
-            dimension.height += insets.top + insets.bottom + vgap * 2;
+            dimension.width += insets.left + insets.right + edge * 2;
+            dimension.height += insets.top + insets.bottom + vedge * 2;
 
             // Lets a container that fills a scroll pane shrink with it. Not for one row, which must fit its components
             // exactly or the last one wraps.
             Container scrollPane = SwingUtilities.getAncestorOfClass(JScrollPane.class, target);
             if (scrollPane != null && target.isValid() && !oneRow) {
-                dimension.width -= hgap + 1;
+                dimension.width -= edge + 1;
             }
             return dimension;
         }

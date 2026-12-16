@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
+import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
+import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
+import it.unlocksecurity.burp.screenshotmode.model.RedactionRule;
+import it.unlocksecurity.burp.screenshotmode.model.Rule;
+import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
@@ -13,6 +18,7 @@ import java.awt.Container;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.AbstractButton;
 import org.junit.jupiter.api.Test;
 
@@ -39,33 +45,81 @@ class SettingsFormLayoutTest {
     }
 
     @Test
-    void wrapsTheItemsOfAFooterRuleInTheNarrowestSidebar() throws Exception {
-        Settings settings = BuiltInTemplates.defaults();
-        HighlightRule rule = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP));
-        settings.highlights.add(rule);
-        SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        form.showRule(rule);
-        form.setSize(300, 900);
-        WrapLayoutTest.layOut(form);
-        Container rules = (Container) form.tabs().getSelectedComponent();
-        List<AbstractButton> boxes = new ArrayList<>();
-        collect(rules, boxes);
-        List<String> items = List.of("Time", "Size", "Round trip");
-        List<AbstractButton> found = boxes
-            .stream()
-            .filter(box -> items.contains(box.getText()))
-            .toList();
-        assertEquals(3, found.size(), "found the items");
-        // The tab scrolls: what matters is that each box lies whole in the content it scrolls.
-        Container content = (Container) (
-            (javax.swing.JViewport) javax.swing.SwingUtilities.getAncestorOfClass(
-                javax.swing.JViewport.class,
-                found.getFirst()
-            )
-        ).getView();
-        for (AbstractButton box : found) {
-            assertTrue(WrapLayoutTest.inView(box, content), box.getText() + " in view");
+    void wrapsTheRowsOfARuleInTheNarrowestSidebarWhereItsFieldsStart() throws Exception {
+        HighlightRule pattern = HighlightRule.create("x", RuleTarget.REQUEST, MatchMode.STRING);
+        HighlightRule footer = HighlightRule.forFooter(java.util.Set.of(FooterItem.ROUND_TRIP));
+        RedactionRule redaction = RedactionRule.create(
+            "x",
+            RuleTarget.REQUEST,
+            RedactionMode.REPLACE,
+            MatchMode.STRING
+        );
+        Map<Rule, List<List<String>>> rows = Map.of(
+            pattern,
+            List.of(List.of("Request", "Response", "URL"), List.of("Highlight style", "Highlight color")),
+            footer,
+            List.of(List.of("Time", "Size", "Round trip"), List.of("Highlight style", "Highlight color")),
+            redaction,
+            List.of(List.of("Request", "Response", "URL"), List.of("Redaction style", "Replacement text"))
+        );
+        for (Map.Entry<Rule, List<List<String>>> entry : rows.entrySet()) {
+            Settings settings = new Settings();
+            if (entry.getKey() instanceof HighlightRule highlight) {
+                settings.highlights.add(highlight);
+            } else {
+                settings.redactions.add((RedactionRule) entry.getKey());
+            }
+            SettingsForm form = new SettingsForm(settings, () -> {}, new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            form.showRule(entry.getKey());
+            // The screenshot window's sidebar can be dragged down to 300 px.
+            form.setSize(300, 900);
+            WrapLayoutTest.layOut(form);
+            // Inside the open rule, which a row cut short would overflow. (Around it, headless containers keep the
+            // sizes they cached before the rows wrapped: a window lays them out again.)
+            Container content =
+                entry.getKey() instanceof HighlightRule highlight
+                    ? form.highlightList().row(highlight)
+                    : form.redactionList().row((RedactionRule) entry.getKey());
+            Component name = named(content, "Name");
+            int start = javax.swing.SwingUtilities.convertPoint(name.getParent(), name.getLocation(), content).x;
+            for (List<String> row : entry.getValue()) {
+                for (String label : row) {
+                    Component control = named(content, label);
+                    String where = entry.getKey().type + " " + label;
+                    assertTrue(WrapLayoutTest.inView(control, content), where + " in view");
+                    if (label.equals(row.getFirst())) {
+                        int x = javax.swing.SwingUtilities.convertPoint(
+                            control.getParent(),
+                            control.getLocation(),
+                            content
+                        ).x;
+                        assertEquals(start, x, where + " starts where the Name field does");
+                    }
+                }
+            }
         }
+    }
+
+    /** The control with this text or accessible name. */
+    private static Component named(Container container, String name) {
+        for (Component component : container.getComponents()) {
+            if (
+                component.isVisible() &&
+                ((component instanceof AbstractButton button && name.equals(button.getText())) ||
+                    (component instanceof javax.swing.JComponent field &&
+                        !(component instanceof javax.swing.JLabel) &&
+                        name.equals(field.getAccessibleContext().getAccessibleName())))
+            ) {
+                return component;
+            }
+            if (component instanceof Container child) {
+                Component found = named(child, name);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     @Test

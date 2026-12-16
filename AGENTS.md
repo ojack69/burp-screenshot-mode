@@ -105,9 +105,10 @@ Conventions of this UI:
   unchecked; tri-state checkboxes say "Partly shown" as their accessible description; icon-only buttons have an
   accessible name.
 - **Names**: the rule target is "URL", the Appearance row is "URL bar".
-- **Nothing disappears** in a narrow window or with a larger font: rows wrap (`WrapLayout`), and the window and sidebar
-  minimum sizes grow with the font (`Widgets.scaled`). Text is cut with an ellipsis only where the full text is also
-  shown elsewhere.
+- **Nothing disappears** in a narrow window or with a larger font: rows wrap (`WrapLayout`; a row of controls in a
+  form uses `WrapLayout.formRow`, with no gap before the first one, so it starts where the other fields start), and
+  the window and sidebar minimum sizes grow with the font (`Widgets.scaled`). Text is cut with an ellipsis only where
+  the full text is also shown elsewhere.
 - **No buttons inside table rows**: row actions live in a details panel and the right-click menu, as in Burp.
 - **Jumps between tabs** move the focus on purpose and can be undone ("‹ Back to Headers", undo).
 

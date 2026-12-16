@@ -946,7 +946,6 @@ final class RuleList<R extends Rule> extends JPanel {
         });
         mode.getAccessibleContext().setAccessibleName("Redaction style");
         row.add(mode);
-        row.add(javax.swing.Box.createHorizontalStrut(6));
         row.add(replacement);
         fields.add("With", row);
     }
@@ -1076,7 +1075,7 @@ final class RuleList<R extends Rule> extends JPanel {
         JTextArea nowhere = Widgets.wrappingHint("Tick at least one: the rule matches nothing now.", 260);
         nowhere.setForeground(Widgets.errorColor());
         nowhere.setVisible(rule.targets.isEmpty());
-        JPanel targets = flush();
+        JPanel targets = flush(10);
         for (RuleTarget target : RuleTarget.values()) {
             JCheckBox box = new JCheckBox(target.label(), rule.targets.contains(target));
             box.setOpaque(false);
@@ -1089,9 +1088,6 @@ final class RuleList<R extends Rule> extends JPanel {
                 nowhere.setVisible(rule.targets.isEmpty());
                 fields.changed();
             });
-            if (targets.getComponentCount() > 0) {
-                targets.add(javax.swing.Box.createHorizontalStrut(10));
-            }
             targets.add(box);
         }
         fields.add("Applies to", targets);
@@ -1104,9 +1100,7 @@ final class RuleList<R extends Rule> extends JPanel {
         JTextArea none = Widgets.wrappingHint("Tick at least one: the rule marks nothing now.", 260);
         none.setForeground(Widgets.errorColor());
         none.setVisible(rule.footerItems.isEmpty());
-        // Wraps rather than cutting the last items off in a narrow sidebar.
-        JPanel items = new JPanel(new WrapLayout(10, 2, true));
-        items.setOpaque(false);
+        JPanel items = flush(10);
         for (FooterItem item : FooterItem.values()) {
             JCheckBox box = new JCheckBox(item.label(), rule.footerItems.contains(item));
             box.setOpaque(false);
@@ -1308,13 +1302,15 @@ final class RuleList<R extends Rule> extends JPanel {
     }
 
     /** A row whose first component starts at the left edge of the control column. */
+    /** A row of controls that starts where the other fields start, and wraps rather than cutting the last ones off. */
     private static JPanel flush(Component... components) {
-        JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        return flush(6, components);
+    }
+
+    private static JPanel flush(int gap, Component... components) {
+        JPanel row = new JPanel(WrapLayout.formRow(gap, 4));
         row.setOpaque(false);
         for (Component component : components) {
-            if (row.getComponentCount() > 0) {
-                row.add(javax.swing.Box.createHorizontalStrut(6));
-            }
             row.add(component);
         }
         return row;

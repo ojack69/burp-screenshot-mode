@@ -60,6 +60,42 @@ class WrapLayoutTest {
     }
 
     @Test
+    void keepsTheGapsOfAFormRowBetweenItsComponentsOnly() throws Exception {
+        JPanel row = panel(WrapLayout.formRow(10, 4));
+        row.setSize(250, 20);
+        assertEquals(new Dimension(320, 44), row.getPreferredSize(), "one row wide, wrapped at the width it has");
+        JPanel column = new JPanel(new java.awt.BorderLayout());
+        column.add(row, java.awt.BorderLayout.NORTH);
+        column.setSize(250, 200);
+        layOut(column);
+        java.awt.Component[] boxes = row.getComponents();
+        assertEquals(new java.awt.Point(0, 0), boxes[0].getLocation(), "where the other fields start");
+        assertEquals(new java.awt.Point(110, 0), boxes[1].getLocation());
+        assertEquals(new java.awt.Point(0, 24), boxes[2].getLocation(), "wrapped, back at the start");
+    }
+
+    @Test
+    void countsTheGapWhenDecidingWhatFitsOnAFormRow() throws Exception {
+        // 100 + 10 + 100 + 10 + 100 = 320 wide: at 315 the third box doesn't fit, though it would without the gap.
+        JPanel row = panel(WrapLayout.formRow(10, 4));
+        row.setSize(315, 20);
+        assertEquals(44, row.getPreferredSize().height, "two rows, as laid out");
+        JPanel column = new JPanel(new java.awt.BorderLayout());
+        column.add(row, java.awt.BorderLayout.NORTH);
+        column.setSize(315, 200);
+        layOut(column);
+        assertEquals(24, row.getComponent(2).getY(), "the third box on the second row");
+    }
+
+    @Test
+    void wrapsWhereFlowLayoutDoesWithTheGapsAroundTheRow() throws Exception {
+        // FlowLayout leaves the gap out of what fits: 100 + 100 + 100 = 300 fits in 335 - 2 × 10 = 315.
+        JPanel flow = panel(new WrapLayout(10, 0));
+        flow.setSize(335, 20);
+        assertEquals(20, flow.getPreferredSize().height, "one row, as FlowLayout places them");
+    }
+
+    @Test
     void asksForANewLayoutWhenItsRowsNeedAnotherHeight() throws Exception {
         JPanel parent = new JPanel(null);
         JPanel panel = panel(new WrapLayout(0, 0));
