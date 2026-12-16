@@ -73,6 +73,10 @@ class PaletteTest {
         colors.put(ColorRole.STATUS_CODE, red);
         colors.put(ColorRole.HEADER_VALUE, red);
         colors.put(ColorRole.BODY, red);
+        colors.put(ColorRole.TAG, red);
+        colors.put(ColorRole.ATTRIBUTE, red);
+        colors.put(ColorRole.PUNCTUATION, red);
+        colors.put(ColorRole.COMMENT, red);
         Palette custom = Palette.DARK.with(colors);
         assertEquals(red, custom.forToken(HttpSyntax.TokenType.METHOD, "GET"));
         for (String status : List.of("200", "301", "404", "500")) {
@@ -80,6 +84,14 @@ class PaletteTest {
         }
         assertEquals(red, custom.forToken(HttpSyntax.TokenType.HEADER_VALUE, "x"));
         assertEquals(red, custom.forToken(HttpSyntax.TokenType.BODY, "x"));
+        for (HttpSyntax.TokenType markup : List.of(
+            HttpSyntax.TokenType.TAG,
+            HttpSyntax.TokenType.ATTRIBUTE,
+            HttpSyntax.TokenType.PUNCTUATION,
+            HttpSyntax.TokenType.COMMENT
+        )) {
+            assertEquals(red, custom.forToken(markup, "x"), markup.name());
+        }
         assertEquals(Palette.DARK.path(), custom.path(), "a color not set is the base's");
         assertEquals(Palette.DARK.background(), custom.background());
         assertEquals(Palette.DARK.text(), custom.text(), "the URL bar keeps the base's text color");

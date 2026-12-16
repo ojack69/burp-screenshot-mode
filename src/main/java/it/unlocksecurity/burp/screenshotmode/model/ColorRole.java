@@ -13,7 +13,11 @@ public enum ColorRole implements Labeled {
     KEY("key", "Key"),
     STRING("string", "String"),
     NUMBER("number", "Number"),
-    KEYWORD("keyword", "Keyword");
+    KEYWORD("keyword", "Keyword"),
+    TAG("tag", "Tag"),
+    ATTRIBUTE("attribute", "Attribute"),
+    PUNCTUATION("punctuation", "Punctuation"),
+    COMMENT("comment", "Comment");
 
     private final String id;
     private final String label;

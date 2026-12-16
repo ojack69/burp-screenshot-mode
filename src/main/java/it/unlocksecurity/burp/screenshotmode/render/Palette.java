@@ -169,10 +169,10 @@ public record Palette(
             pick.apply(ColorRole.STRING, string),
             pick.apply(ColorRole.NUMBER, number),
             pick.apply(ColorRole.KEYWORD, keyword),
-            tag,
-            attribute,
-            punctuation,
-            comment,
+            pick.apply(ColorRole.TAG, tag),
+            pick.apply(ColorRole.ATTRIBUTE, attribute),
+            pick.apply(ColorRole.PUNCTUATION, punctuation),
+            pick.apply(ColorRole.COMMENT, comment),
             status == null ? status2xx : status,
             status == null ? status3xx : status,
             status == null ? status4xx : status,
@@ -200,6 +200,10 @@ public record Palette(
             case STRING -> string;
             case NUMBER -> number;
             case KEYWORD -> keyword;
+            case TAG -> tag;
+            case ATTRIBUTE -> attribute;
+            case PUNCTUATION -> punctuation;
+            case COMMENT -> comment;
         };
     }
 

@@ -366,14 +366,17 @@ class TemplateCodecTest {
                 V3_SETTINGS.replace(
                     "\"showResponseInfo\": true",
                     "\"showResponseInfo\": true, \"theme\": \"custom\", \"colors\": {\"base\": \"dark\", " +
-                        "\"method\": \"#FF0000\", \"body\": \"00ff00\", \"key\": \"red\", \"tag\": \"#0000ff\", " +
-                        "\"string\": 42}"
+                        "\"method\": \"#FF0000\", \"body\": \"00ff00\", \"key\": \"red\", \"tag\": \"#0000FF\", " +
+                        "\"gutter\": \"#0000ff\", \"string\": 42}"
                 )
             )
         );
         assertEquals(ThemeMode.CUSTOM, settings.theme);
         assertEquals(ThemeMode.DARK, settings.colorBase);
-        assertEquals(Map.of(ColorRole.METHOD, "#ff0000", ColorRole.BODY, "#00ff00"), settings.colors);
+        assertEquals(
+            Map.of(ColorRole.METHOD, "#ff0000", ColorRole.BODY, "#00ff00", ColorRole.TAG, "#0000ff"),
+            settings.colors
+        );
 
         String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
         Settings decoded = decodeSettings(encoded);
