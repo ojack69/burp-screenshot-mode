@@ -234,7 +234,8 @@
         "view": "pretty",
         "url": "path",
         "lineNumbers": true,
-        "bodyColors": true
+        "requestBodyColors": true,
+        "responseBodyColors": true
       }
     },
     {
@@ -266,7 +267,8 @@
         "url": "full",
         "defaultPort": true,
         "lineNumbers": true,
-        "bodyColors": true
+        "requestBodyColors": true,
+        "responseBodyColors": true
       }
     }
   ],

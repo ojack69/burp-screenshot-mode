@@ -377,10 +377,18 @@ class TemplateCodecTest {
     @Test
     void keepsFlatBodies() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
-        assertTrue(settings.bodyColors, "missing: syntax colors");
-        settings.bodyColors = false;
+        assertTrue(settings.requestBodyColors && settings.responseBodyColors, "missing: syntax colors");
+        settings.responseBodyColors = false;
         String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
-        assertFalse(decodeSettings(encoded).bodyColors, "round trip");
+        Settings decoded = decodeSettings(encoded);
+        assertTrue(decoded.requestBodyColors, "round trip");
+        assertFalse(decoded.responseBodyColors, "round trip");
+
+        Settings single = decodeSettings(
+            v3(V3_SETTINGS.replace("\"showResponseInfo\": true", "\"showResponseInfo\": true, \"bodyColors\": false"))
+        );
+        assertFalse(single.requestBodyColors, "the one setting of before, for both");
+        assertFalse(single.responseBodyColors, "the one setting of before, for both");
     }
 
     @Test

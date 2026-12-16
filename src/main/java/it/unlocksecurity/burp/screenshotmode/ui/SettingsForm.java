@@ -874,13 +874,21 @@ final class SettingsForm extends JPanel {
             onChange.run();
         });
         addRow(grid, row++, "Body", view, "Pretty prints JSON, XML and HTML bodies", false);
-        JCheckBox bodyColors = new JCheckBox("Syntax colors", settings.bodyColors);
-        bodyColors.setOpaque(false);
-        bodyColors.addActionListener(event -> {
-            settings.bodyColors = bodyColors.isSelected();
+        JCheckBox requestColors = new JCheckBox("Request", settings.requestBodyColors);
+        requestColors.setOpaque(false);
+        requestColors.getAccessibleContext().setAccessibleName("Syntax colors in the request body");
+        requestColors.addActionListener(event -> {
+            settings.requestBodyColors = requestColors.isSelected();
             onChange.run();
         });
-        addOption(grid, row++, bodyColors, null);
+        JCheckBox responseColors = new JCheckBox("Response", settings.responseBodyColors);
+        responseColors.setOpaque(false);
+        responseColors.getAccessibleContext().setAccessibleName("Syntax colors in the response body");
+        responseColors.addActionListener(event -> {
+            settings.responseBodyColors = responseColors.isSelected();
+            onChange.run();
+        });
+        addRow(grid, row++, "Syntax colors", flush(requestColors, responseColors), null, false);
 
         addRow(grid, row, "Footer", footerControl(), "Metadata shown below the messages", false);
 

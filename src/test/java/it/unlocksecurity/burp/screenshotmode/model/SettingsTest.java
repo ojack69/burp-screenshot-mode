@@ -75,12 +75,12 @@ class SettingsTest {
         settings.colors.put(ColorRole.METHOD, "#ff0000");
         parent.theme = ThemeMode.AUTO;
 
-        settings.bodyColors = false;
+        settings.responseBodyColors = false;
         assertEquals(12, settings.appearanceChanges(parent), "flat bodies");
 
         settings.copyAppearance(parent);
         assertEquals(0, settings.appearanceChanges(parent));
-        assertTrue(settings.bodyColors);
+        assertTrue(settings.responseBodyColors);
         assertEquals(1, settings.redactions.size(), "rules are not appearance");
         assertEquals(MessageMode.BOTH, settings.messages);
         assertTrue(settings.lineNumbers);
