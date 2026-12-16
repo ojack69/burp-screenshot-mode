@@ -1,22 +1,28 @@
 package it.unlocksecurity.burp.screenshotmode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.http.HttpService;
+import burp.api.montoya.http.handler.TimingData;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
+import burp.api.montoya.proxy.ProxyHttpRequestResponse;
 import it.unlocksecurity.burp.screenshotmode.render.MessageData;
 import it.unlocksecurity.burp.screenshotmode.render.MessageText;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +58,7 @@ class BurpMessagesTest {
     void copiesOnlyTheShownPartOfALargeRequest() {
         byte[] request = body(MessageText.MAX_BYTES * 3, (byte) 'a');
 
-        MessageData data = BurpMessages.toMessageData(message(bytes(request)));
+        MessageData data = BurpMessages.toMessageData(message(bytes(request)), List::of);
 
         assertTrue(largestCopy <= MessageText.MAX_BYTES, "copied " + largestCopy + " bytes at once");
         assertTrue(data.requestText().endsWith(" bytes]"), "says the request was cut");
@@ -63,7 +69,7 @@ class BurpMessagesTest {
     void readsAResponseWithoutARequest() {
         byte[] response = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
-        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), service()));
+        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), service()), List::of);
 
         assertNull(data.requestText(), "no request to show");
         assertEquals("HTTP/1.1 200 OK\nContent-Length: 0\n\n", data.responseText());
@@ -81,10 +87,144 @@ class BurpMessagesTest {
     void aResponseWithoutARequestOrServiceHasNoUrl() {
         byte[] response = "HTTP/1.1 204 No Content\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
-        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), null));
+        MessageData data = BurpMessages.toMessageData(responseOnly(bytes(response), null), List::of);
 
         assertEquals("", data.url());
         assertNull(data.requestText());
+    }
+
+    private static final byte[] GET = "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] OK = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+    private static final ZonedDateTime RECEIVED = ZonedDateTime.parse("2026-12-16T13:24:25.434+01:00");
+    private static final ZonedDateTime SENT = ZonedDateTime.parse("2026-12-16T13:24:26.337+01:00");
+
+    @Test
+    void takesTheTimeOfTheMatchingProxyHistoryEntry() {
+        HttpRequestResponse message = exchange(GET, OK, Optional.empty());
+        List<ProxyHttpRequestResponse> history = List.of(
+            proxyEntry("GET /other HTTP/1.1\r\n\r\n".getBytes(StandardCharsets.US_ASCII), OK, timing(RECEIVED, 5)),
+            proxyEntry(GET, OK, timing(SENT, 91))
+        );
+
+        MessageData data = BurpMessages.toMessageData(message, () -> history);
+
+        assertEquals(SENT, data.requestTime());
+        assertEquals(91L, data.roundtripMillis());
+    }
+
+    @Test
+    void takesWhenBurpReceivedTheRequestWithoutTimingDetails() {
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+            List.of(proxyEntry(GET, OK, null))
+        );
+
+        assertEquals(RECEIVED, data.requestTime());
+        assertNull(data.roundtripMillis());
+    }
+
+    @Test
+    void showsNoTimeWhenSeveralProxyHistoryEntriesMatch() {
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+            List.of(proxyEntry(GET, OK, timing(SENT, 91)), proxyEntry(GET, OK, timing(RECEIVED, 5)))
+        );
+
+        assertNull(data.requestTime(), "the same request sent twice: either time could be another request's");
+    }
+
+    @Test
+    void anotherResponseIsAnotherExchange() {
+        byte[] notFound = "HTTP/1.1 404 Not Found\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.empty()), () ->
+            List.of(proxyEntry(GET, notFound, timing(SENT, 91)))
+        );
+
+        assertNull(data.requestTime());
+    }
+
+    @Test
+    void readsProxyHistoryOnlyWhenTheMessageHasNoTiming() {
+        MessageData data = BurpMessages.toMessageData(exchange(GET, OK, Optional.of(timing(SENT, 91))), () -> {
+            throw new AssertionError("Proxy history read");
+        });
+
+        assertEquals(SENT, data.requestTime());
+    }
+
+    @Test
+    void comparesBytesAChunkAtATime() {
+        byte[] large = body(BurpMessages.HASH_CHUNK * 2 + 5, (byte) 'a');
+        byte[] other = large.clone();
+        other[other.length - 1] = 'b';
+
+        assertTrue(BurpMessages.sameBytes(bytes(large), bytes(large.clone())));
+        assertFalse(BurpMessages.sameBytes(bytes(large), bytes(other)));
+        assertTrue(largestCopy <= BurpMessages.HASH_CHUNK, "never copies a whole message at once");
+    }
+
+    private HttpRequestResponse exchange(byte[] requestBytes, byte[] responseBytes, Optional<TimingData> timing) {
+        HttpRequest request = request(requestBytes);
+        HttpResponse response = response(responseBytes);
+        return proxy(
+            HttpRequestResponse.class,
+            (method, args) ->
+                switch (method) {
+                    case "request" -> request;
+                    case "response" -> response;
+                    case "hasResponse" -> true;
+                    case "httpService" -> service();
+                    case "timingData" -> timing;
+                    default -> null;
+                }
+        );
+    }
+
+    private ProxyHttpRequestResponse proxyEntry(byte[] requestBytes, byte[] responseBytes, TimingData timing) {
+        HttpRequest request = request(requestBytes);
+        HttpResponse response = response(responseBytes);
+        return proxy(
+            ProxyHttpRequestResponse.class,
+            (method, args) ->
+                switch (method) {
+                    case "request", "finalRequest" -> request;
+                    case "response", "originalResponse" -> response;
+                    case "hasResponse" -> true;
+                    case "httpService" -> service();
+                    case "timingData" -> timing;
+                    case "time" -> RECEIVED;
+                    default -> null;
+                }
+        );
+    }
+
+    private HttpRequest request(byte[] data) {
+        ByteArray bytes = bytes(data);
+        return proxy(
+            HttpRequest.class,
+            (method, args) ->
+                switch (method) {
+                    case "toByteArray" -> bytes;
+                    case "path" -> "/";
+                    default -> null;
+                }
+        );
+    }
+
+    private HttpResponse response(byte[] data) {
+        ByteArray bytes = bytes(data);
+        return proxy(HttpResponse.class, (method, args) -> method.equals("toByteArray") ? bytes : null);
+    }
+
+    private static TimingData timing(ZonedDateTime sent, long roundtripMillis) {
+        return proxy(
+            TimingData.class,
+            (method, args) ->
+                switch (method) {
+                    case "timeRequestSent" -> sent;
+                    case "timeBetweenRequestSentAndEndOfResponse" -> Duration.ofMillis(roundtripMillis);
+                    default -> null;
+                }
+        );
     }
 
     private static byte[] body(int length, byte fill) {

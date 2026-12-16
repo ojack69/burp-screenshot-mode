@@ -143,7 +143,11 @@ Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
   identifies "the same message" across invocations. A message can have a response and no request: its `requestText`
   is `null`, its URL is the service alone (or empty), its key hashes the response (`responseKey`), and
   the window shows only its response (`ContentPanel.shownMessages`) without changing `Settings.messages`, so Revert,
-  template switching and Update template keep working on the template's own choice. It runs off the EDT: `ScreenshotLauncher.open(read, failed)` reads
+  template switching and Update template keep working on the template's own choice. Burp leaves the timing details
+  out of the messages it hands to a context menu or a hotkey (seen in Community 2026.12.3, Proxy history and Logger
+  included), so when they are missing the request time and round trip come from the one Proxy history entry
+  (`BurpMessages.proxyEntry`) with the same service, request and response; none when several entries match, so a
+  screenshot never shows another request's time. It runs off the EDT: `ScreenshotLauncher.open(read, failed)` reads
   the message through `Widgets.inBackground` and opens the window for the latest read only.
 - `ScreenshotContextMenu` picks the target message (editor content wins over table selection; a table offers it only
   for one selected row, with a request or a response, for the menu and the hotkey alike).

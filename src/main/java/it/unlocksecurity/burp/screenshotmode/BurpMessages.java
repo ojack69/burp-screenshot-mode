@@ -6,14 +6,18 @@ import burp.api.montoya.http.handler.TimingData;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
+import burp.api.montoya.proxy.ProxyHttpRequestResponse;
 import it.unlocksecurity.burp.screenshotmode.render.MessageData;
 import it.unlocksecurity.burp.screenshotmode.render.MessageText;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Converts Montoya request/response pairs, or a response alone, into {@link MessageData}. Hashing and copying a large
@@ -26,7 +30,15 @@ final class BurpMessages {
 
     private BurpMessages() {}
 
-    static MessageData toMessageData(HttpRequestResponse requestResponse) {
+    /**
+     * @param proxyHistory Burp's Proxy history, read only when the message carries no timing details: Burp leaves
+     *     them out of the messages it hands to a context menu or a hotkey, even those of Proxy history, whose own
+     *     entries have them
+     */
+    static MessageData toMessageData(
+        HttpRequestResponse requestResponse,
+        Supplier<List<ProxyHttpRequestResponse>> proxyHistory
+    ) {
         HttpRequest request = requestResponse.request();
         HttpResponse response = requestResponse.response();
         String url = url(request, requestResponse.httpService());
@@ -36,6 +48,20 @@ final class BurpMessages {
         Long roundtrip = null;
         ZonedDateTime requestTime = null;
         Optional<TimingData> timing = timingData(requestResponse);
+        if (timing.isEmpty() && requestBytes != null) {
+            Optional<ProxyHttpRequestResponse> entry = proxyEntry(
+                requestResponse,
+                requestBytes,
+                responseBytes,
+                proxyHistory
+            );
+            if (entry.isPresent()) {
+                timing = proxyTimingData(entry.get());
+                if (timing.isEmpty()) {
+                    requestTime = proxyTime(entry.get());
+                }
+            }
+        }
         if (timing.isPresent()) {
             try {
                 if (timing.get().timeBetweenRequestSentAndEndOfResponse() != null) {
@@ -80,6 +106,100 @@ final class BurpMessages {
             }
         }
         return (service.secure() ? "https" : "http") + "://" + service.host() + ":" + service.port() + path;
+    }
+
+    /**
+     * The one Proxy history entry with the same service, request (as received or as forwarded) and response (as
+     * forwarded or as received). None when several match, as the same request repeated with the same response
+     * does: their times differ, and a screenshot must not show the time of another request.
+     */
+    static Optional<ProxyHttpRequestResponse> proxyEntry(
+        HttpRequestResponse requestResponse,
+        ByteArray requestBytes,
+        ByteArray responseBytes,
+        Supplier<List<ProxyHttpRequestResponse>> proxyHistory
+    ) {
+        try {
+            HttpService service = requestResponse.httpService();
+            ProxyHttpRequestResponse found = null;
+            for (ProxyHttpRequestResponse entry : proxyHistory.get()) {
+                if (
+                    sameService(service, entry.httpService()) &&
+                    (same(requestBytes, entry.request()) || same(requestBytes, entry.finalRequest())) &&
+                    sameResponse(responseBytes, entry)
+                ) {
+                    if (found != null) {
+                        return Optional.empty();
+                    }
+                    found = entry;
+                }
+            }
+            return Optional.ofNullable(found);
+        } catch (RuntimeException | LinkageError e) {
+            // Burp versions without Proxy history in the API, or an entry Burp can no longer read.
+            return Optional.empty();
+        }
+    }
+
+    private static boolean sameService(HttpService service, HttpService other) {
+        return (
+            service == null ||
+            (other != null &&
+                service.secure() == other.secure() &&
+                service.port() == other.port() &&
+                service.host().equalsIgnoreCase(other.host()))
+        );
+    }
+
+    private static boolean sameResponse(ByteArray responseBytes, ProxyHttpRequestResponse entry) {
+        if (responseBytes == null) {
+            return !entry.hasResponse();
+        }
+        return (
+            entry.hasResponse() &&
+            (same(responseBytes, entry.response()) || same(responseBytes, entry.originalResponse()))
+        );
+    }
+
+    private static boolean same(ByteArray bytes, HttpRequest request) {
+        return request != null && sameBytes(bytes, request.toByteArray());
+    }
+
+    private static boolean same(ByteArray bytes, HttpResponse response) {
+        return response != null && sameBytes(bytes, response.toByteArray());
+    }
+
+    /** Compares lengths first, then the bytes a chunk at a time, so a large body is never copied whole. */
+    static boolean sameBytes(ByteArray a, ByteArray b) {
+        if (b == null || a.length() != b.length()) {
+            return false;
+        }
+        for (int from = 0; from < a.length(); from += HASH_CHUNK) {
+            int to = Math.min(a.length(), from + HASH_CHUNK);
+            if (!Arrays.equals(a.subArray(from, to).getBytes(), b.subArray(from, to).getBytes())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The entry's timing details; Burp versions predating them on Proxy history have none. */
+    private static Optional<TimingData> proxyTimingData(ProxyHttpRequestResponse entry) {
+        try {
+            TimingData timing = entry.timingData();
+            return timing == null || timing.timeRequestSent() == null ? Optional.empty() : Optional.of(timing);
+        } catch (RuntimeException | LinkageError e) {
+            return Optional.empty();
+        }
+    }
+
+    /** When Burp received the request: the Time column of Proxy history. */
+    private static ZonedDateTime proxyTime(ProxyHttpRequestResponse entry) {
+        try {
+            return entry.time();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     private static Optional<TimingData> timingData(HttpRequestResponse requestResponse) {

@@ -84,7 +84,10 @@ public final class ScreenshotModeExtension implements BurpExtension {
     }
 
     private static void open(MontoyaApi api, ScreenshotLauncher launcher, HttpRequestResponse requestResponse) {
-        launcher.open(() -> BurpMessages.toMessageData(requestResponse), error -> reportOpenError(api, error));
+        launcher.open(
+            () -> BurpMessages.toMessageData(requestResponse, () -> api.proxy().history()),
+            error -> reportOpenError(api, error)
+        );
     }
 
     /**
