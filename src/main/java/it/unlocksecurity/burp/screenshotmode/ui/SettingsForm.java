@@ -872,6 +872,7 @@ final class SettingsForm extends JPanel {
             JButton button = new JButton(own == null ? hex + " (base)" : hex, new Widgets.SwatchIcon(shown, 12));
             button.setIconTextGap(6);
             button.getAccessibleContext().setAccessibleName(role.label() + " color");
+            button.getAccessibleContext().setAccessibleDescription(role.description());
             button.addActionListener(event -> {
                 Color chosen = JColorChooser.showDialog(this, role.label() + " color", shown);
                 if (chosen == null) {
@@ -886,7 +887,7 @@ final class SettingsForm extends JPanel {
                 showColors();
                 onChange.run();
             });
-            addColorRow(row++, role.label(), button, null);
+            addColorRow(row++, role.label(), button, role.description());
         }
         JButton reset = Widgets.button("Reset colors");
         reset.setEnabled(!settings.colors.isEmpty());
