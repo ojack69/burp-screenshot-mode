@@ -15,6 +15,8 @@ public final class HighlightRule extends Rule {
      * from a selection; 0 highlights every match.
      */
     public int occurrence = 0;
+    /** A match over several rows is marked as one block around them all, rather than row by row. */
+    public boolean block = false;
 
     public static HighlightRule create(String pattern, RuleTarget target, MatchMode matchMode) {
         HighlightRule rule = new HighlightRule();
@@ -38,6 +40,7 @@ public final class HighlightRule extends Rule {
         copy.color = color;
         copy.mode = mode;
         copy.occurrence = occurrence;
+        copy.block = block;
         return copy;
     }
 }

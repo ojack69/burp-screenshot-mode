@@ -172,6 +172,8 @@ on each part, off rules included. A pattern highlight can keep a single match pe
 stored only when set): the preview's "Highlight this occurrence" finds it from the selection, never typed, by mapping
 the selection back to the text the rules matched (`Decorated.source` and `sourceOffset`, which follow replace
 redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card shows it as "Only occurrence N".
+A highlight can also mark a match over several rows as one block (`HighlightRule.block`, stored only when set):
+`Decorated.Span.block` carries it to `MessageView`, which paints the union of the rows (`RowRects.union`).
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
 syntax colors, hidden when it has nothing to show (a response without a request has no path). Path only and the full URL without its
 default port (`Settings.defaultPort`, `ContentPanel.defaultPortRange`: `:443` on https, `:80` on http) are cut

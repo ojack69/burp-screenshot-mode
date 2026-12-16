@@ -360,6 +360,21 @@ class TemplateCodecTest {
     }
 
     @Test
+    void keepsBlockHighlights() {
+        Settings settings = decodeSettings(v3(V3_SETTINGS));
+        HighlightRule plain = HighlightRule.create("a", RuleTarget.REQUEST, MatchMode.STRING);
+        HighlightRule block = HighlightRule.create("b", RuleTarget.REQUEST, MatchMode.STRING);
+        block.block = true;
+        settings.highlights.clear();
+        settings.highlights.addAll(List.of(plain, block));
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertEquals(1, encoded.split("\"block\"", -1).length - 1, "stored only when set");
+        List<HighlightRule> decoded = decodeSettings(encoded).highlights;
+        assertFalse(decoded.get(0).block);
+        assertTrue(decoded.get(1).block, "round trip");
+    }
+
+    @Test
     void keepsFlatBodies() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
         assertTrue(settings.bodyColors, "missing: syntax colors");

@@ -46,6 +46,9 @@ class RuleListTest {
         pattern.targets.add(RuleTarget.RESPONSE);
         assertEquals("\"role\": \"admin\"", RuleList.title(pattern), "unnamed rules show their pattern");
         assertEquals("Request · Response · Highlight", RuleList.summary(pattern));
+        pattern.block = true;
+        assertEquals("Request · Response · Highlight, one block", RuleList.summary(pattern));
+        pattern.block = false;
 
         HighlightRule header = HighlightRule.forHeaders(List.of("Strict-Transport-Security"));
         assertEquals("Strict-Transport-Security", RuleList.title(header));
@@ -182,7 +185,10 @@ class RuleListTest {
                 order.add(label.getText());
             }
         }
-        assertEquals(List.of("Name", "MATCH", "Pattern", "Options", "Applies to", "HIGHLIGHT", "What", "Style"), order);
+        assertEquals(
+            List.of("Name", "MATCH", "Pattern", "Options", "Applies to", "HIGHLIGHT", "What", "Style", "Lines"),
+            order
+        );
     }
 
     @Test

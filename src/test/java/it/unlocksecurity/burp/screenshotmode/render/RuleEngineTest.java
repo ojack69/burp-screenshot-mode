@@ -147,6 +147,20 @@ class RuleEngineTest {
     }
 
     @Test
+    void marksAHighlightAsOneBlockWhenAsked() {
+        HighlightRule rule = highlight("abc[\\s\\S]*session", MatchMode.REGEX);
+        rule.block = true;
+        assertTrue(rule.copy().block, "copies keep it");
+        Decorated result = RuleEngine.apply(TEXT, List.of(rule), List.of());
+        assertEquals(1, result.spans().size());
+        assertTrue(result.spans().getFirst().block(), "the span says how to paint it");
+        assertTrue(
+            result.from(5).spans().getFirst().block() && result.without(0, 3).spans().getFirst().block(),
+            "the URL bar's cuts keep it"
+        );
+    }
+
+    @Test
     void removeRedactionCutsTheTextOutAndShiftsLaterSpans() {
         RedactionRule rule = redaction("abc\\.def", RedactionMode.REMOVE);
         rule.replacementText = "ignored";

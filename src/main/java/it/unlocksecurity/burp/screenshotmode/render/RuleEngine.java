@@ -112,7 +112,7 @@ public final class RuleEngine {
                         : ranges(match, rule.useCaptureGroups, rule.selectedGroups);
                 for (Range range : ranges) {
                     if (range.to() > range.from() && redacted.stream().noneMatch(range::overlaps)) {
-                        sourceSpans.add(new Decorated.Span(range.from(), range.to(), kind, color));
+                        sourceSpans.add(new Decorated.Span(range.from(), range.to(), kind, color, rule.block));
                         hits.hit(rule, range.from(), range.to());
                     }
                 }
@@ -183,7 +183,7 @@ public final class RuleEngine {
             int from = toDisplay(segments, span.from(), false);
             int to = toDisplay(segments, span.to(), true);
             if (to > from) {
-                spans.add(new Decorated.Span(from, to, span.kind(), span.color()));
+                spans.add(new Decorated.Span(from, to, span.kind(), span.color(), span.block()));
             }
         }
         for (Segment segment : segments) {

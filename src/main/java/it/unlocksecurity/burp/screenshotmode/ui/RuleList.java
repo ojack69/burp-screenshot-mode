@@ -281,10 +281,14 @@ final class RuleList<R extends Rule> extends JPanel {
 
     private static String effect(Rule rule) {
         if (rule instanceof HighlightRule highlight) {
+            String block = highlight.block ? ", one block" : "";
             if (rule.type == RuleType.HEADER) {
-                return highlight.mode == HighlightMode.RECTANGLE ? "Box the whole line" : "Highlight the whole line";
+                return (
+                    (highlight.mode == HighlightMode.RECTANGLE ? "Box the whole line" : "Highlight the whole line") +
+                    block
+                );
             }
-            return highlight.mode.label();
+            return highlight.mode.label() + block;
         }
         RedactionRule redaction = (RedactionRule) rule;
         if (redaction.mode == RedactionMode.REPLACE) {
@@ -817,6 +821,11 @@ final class RuleList<R extends Rule> extends JPanel {
                 }
             )
         );
+        JCheckBox block = checkBox("One block", rule.block, value -> {
+            rule.block = value;
+            fields.changed();
+        });
+        fields.add("Lines", block);
     }
 
     /**

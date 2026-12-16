@@ -12,6 +12,15 @@ final class RowRects {
 
     private RowRects() {}
 
+    /** One rectangle around all of {@code rows}: from the leftmost to the rightmost, from the first to the last. */
+    static Rectangle2D union(List<Rectangle2D> rows) {
+        Rectangle2D union = rows.getFirst();
+        for (Rectangle2D row : rows) {
+            union = union.createUnion(row);
+        }
+        return union;
+    }
+
     static List<Rectangle2D> of(JTextComponent component, String text, int from, int to) {
         List<Rectangle2D> rows = new ArrayList<>();
         FontMetrics metrics = component.getFontMetrics(component.getFont());

@@ -204,7 +204,7 @@ final class MessageView extends JTextPane {
                     getHighlighter().addHighlight(
                         span.from(),
                         span.to(),
-                        new RulePainter(span.kind(), span.color(), text)
+                        new RulePainter(span.kind(), span.color(), span.block(), text)
                     );
                 } catch (BadLocationException e) {
                     throw new IllegalStateException(e);
@@ -403,13 +403,15 @@ final class MessageView extends JTextPane {
 
         private final Decorated.Kind kind;
         private final Color color;
+        private final boolean block;
         private final String text;
         private List<Rectangle2D> rows;
         private int rowsWidth = -1;
 
-        RulePainter(Decorated.Kind kind, Color color, String text) {
+        RulePainter(Decorated.Kind kind, Color color, boolean block, String text) {
             this.kind = kind;
             this.color = color;
+            this.block = block;
             this.text = text;
         }
 
@@ -417,6 +419,9 @@ final class MessageView extends JTextPane {
         public void paint(Graphics graphics, int p0, int p1, Shape bounds, JTextComponent component) {
             if (rows == null || rowsWidth != component.getWidth()) {
                 rows = RowRects.of(component, text, p0, p1);
+                if (block && rows.size() > 1) {
+                    rows = List.of(RowRects.union(rows));
+                }
                 rowsWidth = component.getWidth();
             }
             Graphics2D g = (Graphics2D) graphics.create();

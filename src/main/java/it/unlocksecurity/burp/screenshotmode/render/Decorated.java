@@ -19,7 +19,12 @@ public record Decorated(String text, List<Span> spans, String source, List<Edit>
         REPLACED,
     }
 
-    public record Span(int from, int to, Kind kind, Color color) {}
+    /** @param block for a highlight: one block around all its rows rather than one mark per row */
+    public record Span(int from, int to, Kind kind, Color color, boolean block) {
+        public Span(int from, int to, Kind kind, Color color) {
+            this(from, to, kind, color, false);
+        }
+    }
 
     /**
      * Where the display differs from the source: the display text from {@code from} to {@code to} stands for {@code
@@ -37,7 +42,15 @@ public record Decorated(String text, List<Span> spans, String source, List<Edit>
         List<Span> shifted = spans
             .stream()
             .filter(span -> span.to() > start)
-            .map(span -> new Span(Math.max(span.from(), start) - start, span.to() - start, span.kind(), span.color()))
+            .map(span ->
+                new Span(
+                    Math.max(span.from(), start) - start,
+                    span.to() - start,
+                    span.kind(),
+                    span.color(),
+                    span.block()
+                )
+            )
             .toList();
         return new Decorated(text.substring(start), shifted, source, cut(0, start));
     }
@@ -53,7 +66,7 @@ public record Decorated(String text, List<Span> spans, String source, List<Edit>
             .map(span -> {
                 int from = span.from() <= start ? span.from() : Math.max(start, span.from() - removed);
                 int to = span.to() <= start ? span.to() : Math.max(start, span.to() - removed);
-                return new Span(from, to, span.kind(), span.color());
+                return new Span(from, to, span.kind(), span.color(), span.block());
             })
             .filter(span -> span.to() > span.from())
             .toList();

@@ -185,6 +185,9 @@ public final class TemplateCodec {
             if (rule.occurrence > 0) {
                 json.addProperty("occurrence", rule.occurrence);
             }
+            if (rule.block) {
+                json.addProperty("block", true);
+            }
             highlights.add(json);
         }
         object.add("highlights", highlights);
@@ -568,6 +571,7 @@ public final class TemplateCodec {
         }
         rule.color = string(object, "color");
         rule.mode = enumValue(HighlightMode.class, object, "mode");
+        rule.block = optionalBoolean(object, "block", false);
         // Optional: every match when missing, or not a whole number above 0.
         JsonElement occurrence = object.get("occurrence");
         if (
