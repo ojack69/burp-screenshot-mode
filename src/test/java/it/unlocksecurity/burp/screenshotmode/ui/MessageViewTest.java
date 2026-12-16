@@ -8,9 +8,12 @@ import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.TransferHandler;
 import org.junit.jupiter.api.Test;
@@ -77,5 +80,42 @@ class MessageViewTest {
             Rectangle2D caret = view.modelToView2D(i);
             assertTrue(caret.getMaxX() <= WIDTH, "offset " + i + " is painted at x=" + caret.getX());
         }
+    }
+
+    @Test
+    void centresARectangleOnTheTextNotOnTheLineSpacing() throws Exception {
+        String text = "first\nboxed\nlast";
+        int boxed = text.indexOf("boxed");
+        MessageView view = new MessageView();
+        view.render(
+            new Decorated(text, List.of(new Decorated.Span(boxed, boxed + 5, Decorated.Kind.RECTANGLE, Color.RED))),
+            List.of(),
+            Palette.LIGHT,
+            FONT
+        );
+        view.setSize(WIDTH, Short.MAX_VALUE);
+        view.setSize(WIDTH, view.getPreferredSize().height);
+        BufferedImage image = new BufferedImage(WIDTH, view.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        view.paint(g);
+        g.dispose();
+
+        int top = -1;
+        int bottom = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                Color c = new Color(image.getRGB(x, y));
+                if (c.getRed() > 200 && c.getGreen() < 80 && c.getBlue() < 80) {
+                    top = top < 0 ? y : top;
+                    bottom = y;
+                }
+            }
+        }
+        FontMetrics metrics = view.getFontMetrics(FONT);
+        double textTop = view.modelToView2D(boxed).getY();
+        double textBottom = textTop + metrics.getAscent() + metrics.getDescent();
+        double above = textTop - top;
+        double below = bottom + 1 - textBottom;
+        assertTrue(Math.abs(above - below) <= 1, "outline " + above + "px above the text, " + below + "px below");
     }
 }

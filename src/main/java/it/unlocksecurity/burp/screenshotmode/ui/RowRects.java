@@ -21,6 +21,20 @@ final class RowRects {
         return union;
     }
 
+    /**
+     * {@code rows} cut to the glyphs: without the line spacing a row's layout adds below its text, so a box drawn
+     * around them is as far from the text above as below.
+     */
+    static List<Rectangle2D> withoutLineSpacing(JTextComponent component, List<Rectangle2D> rows) {
+        FontMetrics metrics = component.getFontMetrics(component.getFont());
+        int text = metrics.getAscent() + metrics.getDescent();
+        List<Rectangle2D> cut = new ArrayList<>(rows.size());
+        for (Rectangle2D row : rows) {
+            cut.add(new Rectangle2D.Double(row.getX(), row.getY(), row.getWidth(), Math.min(row.getHeight(), text)));
+        }
+        return cut;
+    }
+
     static List<Rectangle2D> of(JTextComponent component, String text, int from, int to) {
         List<Rectangle2D> rows = new ArrayList<>();
         FontMetrics metrics = component.getFontMetrics(component.getFont());

@@ -419,6 +419,9 @@ final class MessageView extends JTextPane {
         public void paint(Graphics graphics, int p0, int p1, Shape bounds, JTextComponent component) {
             if (rows == null || rowsWidth != component.getWidth()) {
                 rows = RowRects.of(component, text, p0, p1);
+                if (kind == Decorated.Kind.RECTANGLE) {
+                    rows = RowRects.withoutLineSpacing(component, rows);
+                }
                 if (block && rows.size() > 1) {
                     rows = List.of(RowRects.union(rows));
                 }
