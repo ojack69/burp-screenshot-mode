@@ -82,6 +82,7 @@ final class ScreenshotDialog extends JDialog {
     private final ContentPanel content = new ContentPanel();
     private final PreviewArea preview = new PreviewArea(content);
     private final JScrollPane previewScroll = new JScrollPane(preview);
+    private final FindBar findBar = new FindBar(content::searchedViews);
     private final JPanel formHolder = new JPanel(new BorderLayout());
     private JSplitPane main;
     private final JComboBox<Template> templateCombo = new JComboBox<>();
@@ -145,6 +146,11 @@ final class ScreenshotDialog extends JDialog {
         getRootPane().registerKeyboardAction(
             event -> takeScreenshot(false),
             KeyStroke.getKeyStroke(KeyEvent.VK_S, MENU_SHORTCUT),
+            JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+        getRootPane().registerKeyboardAction(
+            event -> findBar.open(),
+            KeyStroke.getKeyStroke(KeyEvent.VK_F, MENU_SHORTCUT),
             JComponent.WHEN_IN_FOCUSED_WINDOW
         );
         SettingsHistory.bindKeys(getRootPane(), JComponent.WHEN_IN_FOCUSED_WINDOW, () -> undo(false), () -> undo(true));
@@ -356,6 +362,7 @@ final class ScreenshotDialog extends JDialog {
         JPanel column = new JPanel(new BorderLayout());
         column.add(bar, BorderLayout.NORTH);
         column.add(previewScroll, BorderLayout.CENTER);
+        column.add(findBar, BorderLayout.SOUTH);
         return column;
     }
 
@@ -575,6 +582,7 @@ final class ScreenshotDialog extends JDialog {
             host.logError().accept("Could not render the screenshot: " + e);
             showStatus("Could not render the screenshot, see the extension's errors", true);
         }
+        findBar.refresh();
         prettyFailed.setVisible(content.prettyFailed());
         noTimestamp.setVisible(settings.showTimestamp && data.requestTime() == null);
         truncated.setText(truncationNote(content.truncated()));

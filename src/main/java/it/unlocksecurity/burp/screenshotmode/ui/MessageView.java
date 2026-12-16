@@ -4,6 +4,7 @@ import it.unlocksecurity.burp.screenshotmode.model.RedactionRule;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
+import it.unlocksecurity.burp.screenshotmode.render.TextSearch;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -58,6 +59,9 @@ final class MessageView extends JTextPane {
     private List<Decorated.Span> hiddenSpans = List.of();
     private List<Rectangle2D> blurRects;
     private int blurRectsWidth = -1;
+    /** The find bar's matches: on screen only, never in a capture. */
+    private final List<Object> foundTags = new ArrayList<>();
+    private boolean foundHidden;
 
     /** What was last rendered, with the text the rules matched. */
     Decorated decorated() {
@@ -186,6 +190,7 @@ final class MessageView extends JTextPane {
         }
 
         getHighlighter().removeAllHighlights();
+        foundTags.clear();
         setFont(font);
         setBackground(palette.background());
         setForeground(palette.text());
@@ -214,6 +219,52 @@ final class MessageView extends JTextPane {
             .filter(span -> span.kind() == Decorated.Kind.BLUR || span.kind() == Decorated.Kind.OPAQUE)
             .toList();
         blurRects = null;
+    }
+
+    /**
+     * Marks the find bar's matches, replacing the ones marked before: every match in the selection color, the current
+     * one, if it is here, also outlined.
+     *
+     * @param current the index in {@code hits} of the current match, or -1
+     */
+    void showFound(List<TextSearch.Hit> hits, int current) {
+        clearFound();
+        for (int i = 0; i < hits.size(); i++) {
+            TextSearch.Hit hit = hits.get(i);
+            try {
+                foundTags.add(
+                    getHighlighter().addHighlight(hit.from(), hit.to(), new FoundPainter(text, i == current))
+                );
+            } catch (BadLocationException e) {
+                // Text changed since the search: the find bar searches again after every render.
+            }
+        }
+    }
+
+    void clearFound() {
+        for (Object tag : foundTags) {
+            getHighlighter().removeHighlight(tag);
+        }
+        foundTags.clear();
+    }
+
+    /** Hides the find bar's matches while the screenshot is taken. */
+    void setFoundHidden(boolean hidden) {
+        foundHidden = hidden;
+        repaint();
+    }
+
+    /** Scrolls every scroll pane around this view so that the text from {@code from} to {@code to} shows. */
+    void scrollToShow(int from, int to) {
+        try {
+            Rectangle2D start = modelToView2D(from);
+            Rectangle2D end = modelToView2D(to);
+            if (start != null && end != null) {
+                scrollRectToVisible(start.createUnion(end).getBounds());
+            }
+        } catch (BadLocationException e) {
+            // Nothing to show.
+        }
     }
 
     @Override
@@ -307,6 +358,43 @@ final class MessageView extends JTextPane {
         @Override
         public ViewFactory getViewFactory() {
             return factory;
+        }
+    }
+
+    /** Paints a match of the find bar: a fill in the selection color, outlined in the text color when current. */
+    private final class FoundPainter implements Highlighter.HighlightPainter {
+
+        private final String text;
+        private final boolean current;
+        private List<Rectangle2D> rows;
+        private int rowsWidth = -1;
+
+        FoundPainter(String text, boolean current) {
+            this.text = text;
+            this.current = current;
+        }
+
+        @Override
+        public void paint(Graphics graphics, int p0, int p1, Shape bounds, JTextComponent component) {
+            if (foundHidden) {
+                return;
+            }
+            if (rows == null || rowsWidth != component.getWidth()) {
+                rows = RowRects.of(component, text, p0, p1);
+                rowsWidth = component.getWidth();
+            }
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            for (Rectangle2D row : rows) {
+                g.setColor(component.getSelectionColor());
+                g.fill(row);
+                if (current) {
+                    g.setColor(component.getForeground());
+                    g.setStroke(new BasicStroke(1.5f));
+                    g.draw(row);
+                }
+            }
+            g.dispose();
         }
     }
 

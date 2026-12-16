@@ -189,7 +189,11 @@ in user patterns. Message bodies come from servers under test and are processed 
 with a repeated group, like `(?:"[^"]*"|[^>])*`, over a body, since they recurse once per character and overflow the
 stack on long input. The messages and the URL bar use `Settings.fontFamily` when it is installed (`ui.Fonts`, which lists the
 installed monospaced families once, warmed up off the EDT by `ScreenshotLauncher`), else Burp's editor font. Blur has no Swing equivalent: `MessageView` post-processes the affected rows on an offscreen image
-(`ui.Blur`, three box-blur passes). `ImageCapture` renders `ContentPanel` at `Settings.scale` and exports PNG to file
+(`ui.Blur`, three box-blur passes). The find bar (`ui.FindBar`, Ctrl+F, under the preview of the screenshot window and of
+the template editor) searches the text as shown (`ContentPanel.searchedViews`: URL bar, request, response; after the
+rules) with `render.TextSearch`, which reuses `RuleEngine.findMatches` and its time budget. It marks matches with
+`MessageView.showFound`, which `setCaptureMode` hides, so they never reach an image, and searches again after every
+render, since a render clears every highlight of the view. `ImageCapture` renders `ContentPanel` at `Settings.scale` and exports PNG to file
 or clipboard (custom PNG `DataFlavor`, because macOS converts `imageFlavor` to TIFF). Save suggests
 `ImageCapture.fileName`, built from the URL bar's `copyText` so what a rule redacts there stays out of the name.
 Painting stays on the EDT, but reading the message out of Burp, PNG encoding and every file read or write (Save,

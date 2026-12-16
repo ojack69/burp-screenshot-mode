@@ -36,6 +36,7 @@ import java.text.NumberFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -557,11 +558,26 @@ final class ContentPanel extends JPanel {
     }
 
     void setCaptureMode(boolean capturing) {
+        url.setFoundHidden(capturing);
         if (capturing) {
             url.select(0, 0);
         }
         requestPane.setCaptureMode(capturing);
         responsePane.setCaptureMode(capturing);
+    }
+
+    /** The text shown, in reading order, that the find bar searches: the URL bar, the request and the response. */
+    List<MessageView> searchedViews() {
+        List<MessageView> views = new ArrayList<>();
+        if (urlHeader.isVisible()) {
+            views.add(url);
+        }
+        for (MessagePane pane : List.of(requestPane, responsePane)) {
+            if (pane.isVisible() && SwingUtilities.isDescendingFrom(pane.view(), pane)) {
+                views.add(pane.view());
+            }
+        }
+        return views;
     }
 
     boolean isSideBySide() {

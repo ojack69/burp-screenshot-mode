@@ -111,6 +111,10 @@ final class MessagePane extends JPanel {
         this.selectionListener = listener;
     }
 
+    MessageView view() {
+        return view;
+    }
+
     void setSplitEvenly(ContentPanel owner) {
         this.splitOwner = owner;
     }
@@ -196,6 +200,7 @@ final class MessagePane extends JPanel {
 
     /** Hides scrollbars and selection while the screenshot is taken; the layout is left untouched. */
     void setCaptureMode(boolean capturing) {
+        view.setFoundHidden(capturing);
         if (capturing) {
             view.select(0, 0);
             scrollbarVisible = scroll.getVerticalScrollBar().isVisible();

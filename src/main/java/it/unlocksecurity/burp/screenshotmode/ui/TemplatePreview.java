@@ -14,6 +14,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
@@ -156,6 +157,9 @@ final class TemplatePreview extends JPanel {
     /** Splits the panes evenly once the split pane has a size: before that, a proportional location is lost. */
     private boolean centerDivider;
     private final JButton restore = Widgets.button("Restore sample");
+    /** Searches what shows: the whole screenshot, or the part in the screenshot (not in a hidden tab). */
+    private final FindBar findBar = new FindBar(this::shownViews);
+    private boolean wholeShown;
     /** Says whether the sample was edited, in the footer beside Restore sample, as the sidebar's footers do. */
     private final JTextArea sampleState = Widgets.wrappingHint("", Integer.MAX_VALUE);
     private final JLabel partsLabel = new JLabel("Show");
@@ -250,7 +254,10 @@ final class TemplatePreview extends JPanel {
         footer.setBorder(BorderFactory.createEmptyBorder(6, 14, 8, 8));
 
         add(bar, BorderLayout.NORTH);
-        add(center, BorderLayout.CENTER);
+        JPanel previewColumn = new JPanel(new BorderLayout());
+        previewColumn.add(center, BorderLayout.CENTER);
+        previewColumn.add(findBar, BorderLayout.SOUTH);
+        add(previewColumn, BorderLayout.CENTER);
         add(footer, BorderLayout.SOUTH);
         showWhole(false);
     }
@@ -272,6 +279,22 @@ final class TemplatePreview extends JPanel {
     void showWhole(boolean show) {
         cards.show(center, show ? WHOLE : PARTS);
         bar.setVisible(!show);
+        wholeShown = show;
+        findBar.refresh();
+    }
+
+    /** Opens the find bar, or puts the focus back in it. */
+    void find() {
+        findBar.open();
+    }
+
+    /** What shows: the whole screenshot, or the part in the screenshot (not when its tab is hidden). */
+    private List<MessageView> shownViews() {
+        return (wholeShown ? whole : part).searchedViews().stream().filter(java.awt.Component::isShowing).toList();
+    }
+
+    FindBar findBar() {
+        return findBar;
     }
 
     /** Renders again shortly: the settings changed. */
@@ -344,6 +367,7 @@ final class TemplatePreview extends JPanel {
         restore.setEnabled(sample.isEdited());
         sampleState.setText("Sample message · " + (sample.isEdited() ? "edited" : "no changes"));
         rendered.accept(data, part);
+        findBar.refresh();
         revalidate();
         repaint();
     }

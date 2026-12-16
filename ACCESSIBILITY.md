@@ -23,7 +23,9 @@ Our priorities are:
 - Keyboard shortcuts for the main actions: **Ctrl+Shift+S** opens the screenshot window from a selected request
   (another combination can be picked at the top of Screenshot Mode's page in Burp's settings, by pressing it),
   **⌘C** / **Ctrl+C** copies, **⌘S** / **Ctrl+S** saves (or saves the template, in the template editor), **Esc**
-  closes the window, **⌘Z** / **Ctrl+Z** undoes and **⇧⌘Z** / **Ctrl+Y** redoes. In the *Rules* tab, **Enter**
+  closes the window, **⌘Z** / **Ctrl+Z** undoes and **⇧⌘Z** / **Ctrl+Y** redoes. **⌘F** / **Ctrl+F** opens the
+  find bar under the preview (in the screenshot window and the template editor): **Enter** and **Shift+Enter** go
+  to the next and previous match, and **Esc** closes it and gives the focus back. In the *Rules* tab, **Enter**
   or **Space** opens and closes a rule's editor; in the *Headers* tab, **Space** shows or hides a header, and
   **Shift+F10** or the menu key opens its actions.
 - Every size can be typed: width, height and text size have a field, so the drag handles beside the preview are
