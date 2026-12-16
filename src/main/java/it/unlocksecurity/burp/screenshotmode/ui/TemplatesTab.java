@@ -685,18 +685,6 @@ public final class TemplatesTab extends JPanel {
         panel
             .getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
             .put(KeyStroke.getKeyStroke(KeyEvent.VK_S, Widgets.menuShortcutMask()), "screenshot-mode.save");
-        panel
-            .getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-            .put(KeyStroke.getKeyStroke(KeyEvent.VK_F, Widgets.menuShortcutMask()), "screenshot-mode.find");
-        panel.getActionMap().put(
-            "screenshot-mode.find",
-            new AbstractAction() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    preview.find();
-                }
-            }
-        );
         panel.getActionMap().put(
             "screenshot-mode.save",
             new AbstractAction() {

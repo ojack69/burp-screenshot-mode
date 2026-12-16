@@ -4,7 +4,6 @@ import it.unlocksecurity.burp.screenshotmode.render.RuleStatus;
 import it.unlocksecurity.burp.screenshotmode.render.TextSearch;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -115,21 +114,24 @@ final class FindBar extends JPanel {
         );
 
         // Groups that wrap as one: the field with its label, the buttons with the count, the options.
+        // Groups that wrap as one: the field with its label (the field narrows in a row too short for it), the
+        // buttons with the count, the options, Close.
+        JPanel labelled = new JPanel(new BorderLayout(6, 0));
+        labelled.setOpaque(false);
+        labelled.add(label, BorderLayout.WEST);
+        labelled.add(field, BorderLayout.CENTER);
         JPanel row = new JPanel(new WrapLayout(12, 2));
         row.setOpaque(false);
-        row.add(group(label, field));
+        row.add(labelled);
         row.add(group(previous, next, count));
         row.add(group(regex, matchCase));
+        row.add(close);
         add(row, BorderLayout.CENTER);
-        JPanel closeHolder = new JPanel(new BorderLayout());
-        closeHolder.setOpaque(false);
-        closeHolder.add(close, BorderLayout.NORTH);
-        add(closeHolder, BorderLayout.EAST);
         updateState();
     }
 
     private static JPanel group(JComponent... components) {
-        JPanel group = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel group = new JPanel(new WrapLayout(6, 0, true));
         group.setOpaque(false);
         for (JComponent component : components) {
             group.add(component);
@@ -148,6 +150,16 @@ final class FindBar extends JPanel {
                 }
             }
         );
+    }
+
+    /**
+     * A button that opens the bar: there is no shortcut, as Burp keeps Ctrl+F in every window to forward an
+     * intercepted request.
+     */
+    JButton opener() {
+        JButton button = Widgets.iconButton(Widgets.Glyph.SEARCH, "Find in the request and response", this::open);
+        button.getAccessibleContext().setAccessibleName("Find");
+        return button;
     }
 
     /** Shows the bar, or puts the focus back in it, with its text selected to type over. */

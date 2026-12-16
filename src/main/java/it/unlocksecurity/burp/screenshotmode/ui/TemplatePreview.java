@@ -201,6 +201,8 @@ final class TemplatePreview extends JPanel {
         // show them whole.
         JPanel left = new JPanel(new WrapLayout(10, 0, true));
         partsLabel.setLabelFor(parts);
+        // First, like the find button of the screenshot window; the only control left with the whole screenshot.
+        left.add(findBar.opener());
         left.add(partsLabel);
         left.add(parts);
         bar.setLayout(new ToolbarLayout(left, arrangement));
@@ -278,14 +280,12 @@ final class TemplatePreview extends JPanel {
     /** The whole screenshot (Appearance tab), or one part beside its source (Rules and Headers tabs). */
     void showWhole(boolean show) {
         cards.show(center, show ? WHOLE : PARTS);
-        bar.setVisible(!show);
+        partsLabel.setVisible(!show);
+        parts.setVisible(!show);
+        arrangement.setVisible(!show);
+        bar.revalidate();
         wholeShown = show;
         findBar.refresh();
-    }
-
-    /** Opens the find bar, or puts the focus back in it. */
-    void find() {
-        findBar.open();
     }
 
     /** What shows: the whole screenshot, or the part in the screenshot (not when its tab is hidden). */

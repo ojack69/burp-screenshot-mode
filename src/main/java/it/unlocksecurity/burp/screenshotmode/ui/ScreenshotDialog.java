@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -146,11 +147,6 @@ final class ScreenshotDialog extends JDialog {
         getRootPane().registerKeyboardAction(
             event -> takeScreenshot(false),
             KeyStroke.getKeyStroke(KeyEvent.VK_S, MENU_SHORTCUT),
-            JComponent.WHEN_IN_FOCUSED_WINDOW
-        );
-        getRootPane().registerKeyboardAction(
-            event -> findBar.open(),
-            KeyStroke.getKeyStroke(KeyEvent.VK_F, MENU_SHORTCUT),
             JComponent.WHEN_IN_FOCUSED_WINDOW
         );
         SettingsHistory.bindKeys(getRootPane(), JComponent.WHEN_IN_FOCUSED_WINDOW, () -> undo(false), () -> undo(true));
@@ -335,7 +331,12 @@ final class ScreenshotDialog extends JDialog {
 
         // What is always there on the left, what comes and goes on the right: nothing moves when a warning shows.
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        left.add(output);
+        // The find button stays with the size, which never drops: Burp keeps Ctrl+F (forward an intercepted request).
+        JPanel size = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        size.add(findBar.opener());
+        size.add(Box.createHorizontalStrut(8));
+        size.add(output);
+        left.add(size);
         left.add(tip);
         // One warning per line when even a row of their own is too narrow for them.
         JPanel right = new JPanel(new WrapLayout(12, 0, true));

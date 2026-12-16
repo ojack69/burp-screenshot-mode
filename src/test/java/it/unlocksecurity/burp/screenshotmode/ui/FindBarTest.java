@@ -77,6 +77,18 @@ class FindBarTest {
     }
 
     @Test
+    void opensFromItsButton() throws Throwable {
+        setUp();
+        onEdt(() -> {
+            javax.swing.JButton opener = bar.opener();
+            assertEquals("Find", opener.getAccessibleContext().getAccessibleName());
+            assertFalse(bar.isVisible());
+            opener.doClick();
+        });
+        assertTrue(bar.isVisible());
+    }
+
+    @Test
     void saysWhatWentWrongInWords() throws Throwable {
         setUp();
         find("nothing like this");

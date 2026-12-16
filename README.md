@@ -35,7 +35,7 @@ No external tools, no manual cropping and blurring.
   path only or no URL bar; line numbers, timestamp and response time.
 - **Templates** to reuse your settings: pick a default, share them as JSON, start from the built-in *Defaults* or
   *Empty*.
-- **Find** text in the request and response with **Ctrl+F**, as plain text or a regex.
+- **Find** text in the request and response, as plain text or a regex.
 - **Undo and redo** every change.
 - **Copy** to the clipboard, or **save** a PNG with a name that says what it shows, such as
   `POST-api-v1-users-42-200.png`.

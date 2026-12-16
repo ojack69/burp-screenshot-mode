@@ -27,7 +27,12 @@ final class ToolbarLayout implements LayoutManager {
     /** Whether {@code right}, on one row, leaves {@code left} the room for its widest component, whole. */
     private boolean sideBySide(Container toolbar, int width) {
         Insets insets = toolbar.getInsets();
-        return insets.left + widestOnLeft() + GAP + right.getPreferredSize().width + insets.right <= width;
+        return insets.left + widestOnLeft() + GAP + rightSize().width + insets.right <= width;
+    }
+
+    /** {@code right}'s preferred size, or none while it is hidden. */
+    private Dimension rightSize() {
+        return right.isVisible() ? right.getPreferredSize() : new Dimension();
     }
 
     private int widestOnLeft() {
@@ -48,7 +53,7 @@ final class ToolbarLayout implements LayoutManager {
         // The toolbar spans its parent: the parent's width is already the new one while the toolbar's is not.
         int width = toolbar.getParent() != null ? toolbar.getParent().getWidth() : toolbar.getWidth();
         Dimension l = left.getPreferredSize();
-        Dimension r = right.getPreferredSize();
+        Dimension r = rightSize();
         int height = sideBySide(toolbar, width) ? Math.max(l.height, r.height) : l.height + r.height;
         return new Dimension(insets.left + l.width + GAP + r.width + insets.right, insets.top + height + insets.bottom);
     }
@@ -57,7 +62,7 @@ final class ToolbarLayout implements LayoutManager {
     @Override
     public Dimension minimumLayoutSize(Container toolbar) {
         Insets insets = toolbar.getInsets();
-        int width = Math.max(left.getMinimumSize().width, right.getMinimumSize().width);
+        int width = Math.max(left.getMinimumSize().width, right.isVisible() ? right.getMinimumSize().width : 0);
         return new Dimension(insets.left + width + insets.right, preferredLayoutSize(toolbar).height);
     }
 
@@ -65,7 +70,7 @@ final class ToolbarLayout implements LayoutManager {
     public void layoutContainer(Container toolbar) {
         Insets insets = toolbar.getInsets();
         int width = toolbar.getWidth() - insets.left - insets.right;
-        int rightWidth = Math.min(right.getPreferredSize().width, width);
+        int rightWidth = Math.min(rightSize().width, width);
         if (sideBySide(toolbar, toolbar.getWidth())) {
             int height = toolbar.getHeight() - insets.top - insets.bottom;
             left.setBounds(insets.left, insets.top, width - rightWidth - GAP, height);
@@ -73,12 +78,7 @@ final class ToolbarLayout implements LayoutManager {
         } else {
             int leftHeight = left.getPreferredSize().height;
             left.setBounds(insets.left, insets.top, width, leftHeight);
-            right.setBounds(
-                insets.left + width - rightWidth,
-                insets.top + leftHeight,
-                rightWidth,
-                right.getPreferredSize().height
-            );
+            right.setBounds(insets.left + width - rightWidth, insets.top + leftHeight, rightWidth, rightSize().height);
         }
     }
 
