@@ -34,6 +34,25 @@ class HttpSyntaxTest {
     }
 
     @Test
+    void leavesTheBodyFlatWithoutBodyColors() {
+        String text = "HTTP/1.1 200 OK\nContent-Type: text/html\n\n<a href=\"/x\">y</a>";
+        List<HttpSyntax.Token> tokens = HttpSyntax.tokenize(text, false, false);
+        int body = text.indexOf("<a");
+        assertEquals(
+            List.of(new HttpSyntax.Token(body, text.length(), HttpSyntax.TokenType.BODY)),
+            tokens
+                .stream()
+                .filter(token -> token.from() >= body)
+                .toList(),
+            "one body token, no markup"
+        );
+        assertTrue(
+            tokens.stream().anyMatch(token -> token.type() == HttpSyntax.TokenType.HEADER_NAME),
+            "the headers keep their colors"
+        );
+    }
+
+    @Test
     void tokenizesStatusLineAndMarkup() {
         String text = "HTTP/1.1 404 Not Found\nServer: x\n\n<a href=\"/x\">y</a><!-- c -->";
         Map<String, HttpSyntax.TokenType> tokens = tokens(text, false);

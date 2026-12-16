@@ -436,7 +436,7 @@ final class ContentPanel extends JPanel {
         } else {
             pane.render(
                 decorated,
-                HttpSyntax.tokenize(decorated.text(), target == RuleTarget.REQUEST),
+                HttpSyntax.tokenize(decorated.text(), target == RuleTarget.REQUEST, settings.bodyColors),
                 palette,
                 mono,
                 ui

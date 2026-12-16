@@ -233,7 +233,8 @@
         "theme": "light",
         "view": "pretty",
         "url": "path",
-        "lineNumbers": true
+        "lineNumbers": true,
+        "bodyColors": true
       }
     },
     {
@@ -264,7 +265,8 @@
         "view": "raw",
         "url": "full",
         "defaultPort": true,
-        "lineNumbers": true
+        "lineNumbers": true,
+        "bodyColors": true
       }
     }
   ],

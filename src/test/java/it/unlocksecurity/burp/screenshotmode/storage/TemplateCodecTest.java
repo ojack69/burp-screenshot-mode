@@ -360,6 +360,15 @@ class TemplateCodecTest {
     }
 
     @Test
+    void keepsFlatBodies() {
+        Settings settings = decodeSettings(v3(V3_SETTINGS));
+        assertTrue(settings.bodyColors, "missing: syntax colors");
+        settings.bodyColors = false;
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertFalse(decodeSettings(encoded).bodyColors, "round trip");
+    }
+
+    @Test
     void keepsRemoveRedactions() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
         RedactionRule rule = RedactionRule.create(

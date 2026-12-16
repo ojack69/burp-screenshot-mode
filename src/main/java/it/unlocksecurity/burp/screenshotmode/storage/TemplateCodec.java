@@ -229,6 +229,7 @@ public final class TemplateCodec {
             object.addProperty("defaultPort", settings.defaultPort);
         }
         object.addProperty("lineNumbers", settings.lineNumbers);
+        object.addProperty("bodyColors", settings.bodyColors);
         return object;
     }
 
@@ -377,6 +378,7 @@ public final class TemplateCodec {
         settings.fontFamily =
             font != null && isString(font) && !font.getAsString().isBlank() ? font.getAsString().strip() : null;
         settings.lineNumbers = optionalBoolean(object, "lineNumbers", true);
+        settings.bodyColors = optionalBoolean(object, "bodyColors", true);
         return settings;
     }
 

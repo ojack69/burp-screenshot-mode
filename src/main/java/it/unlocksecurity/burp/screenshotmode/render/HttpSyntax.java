@@ -42,6 +42,11 @@ public final class HttpSyntax {
     private HttpSyntax() {}
 
     public static List<Token> tokenize(String text, boolean request) {
+        return tokenize(text, request, true);
+    }
+
+    /** @param bodyColors whether the body gets its syntax colors, or is all one {@link TokenType#BODY} token */
+    public static List<Token> tokenize(String text, boolean request, boolean bodyColors) {
         List<Token> tokens = new ArrayList<>();
         if (text.isEmpty()) {
             return tokens;
@@ -78,7 +83,9 @@ public final class HttpSyntax {
         if (position < text.length()) {
             // First, so the body's own tokens paint over it.
             tokens.add(new Token(position, text.length(), TokenType.BODY));
-            tokenizeBody(text, position, contentType, tokens);
+            if (bodyColors) {
+                tokenizeBody(text, position, contentType, tokens);
+            }
         }
         return tokens;
     }

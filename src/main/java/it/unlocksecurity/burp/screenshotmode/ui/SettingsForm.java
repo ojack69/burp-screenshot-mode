@@ -874,6 +874,13 @@ final class SettingsForm extends JPanel {
             onChange.run();
         });
         addRow(grid, row++, "Body", view, "Pretty prints JSON, XML and HTML bodies", false);
+        JCheckBox bodyColors = new JCheckBox("Syntax colors", settings.bodyColors);
+        bodyColors.setOpaque(false);
+        bodyColors.addActionListener(event -> {
+            settings.bodyColors = bodyColors.isSelected();
+            onChange.run();
+        });
+        addOption(grid, row++, bodyColors, null);
 
         addRow(grid, row, "Footer", footerControl(), "Metadata shown below the messages", false);
 

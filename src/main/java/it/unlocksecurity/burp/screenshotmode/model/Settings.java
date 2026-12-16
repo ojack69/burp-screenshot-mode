@@ -69,6 +69,8 @@ public final class Settings {
     public boolean defaultPort = true;
     /** Numbers beside the lines of the messages. */
     public boolean lineNumbers = true;
+    /** Syntax colors in the bodies (JSON, HTML, XML, form data); off, a body is all in the body text color. */
+    public boolean bodyColors = true;
 
     /** The fixed width of the captured content in pixels, or {@code null} when it follows the preview or the content. */
     public Integer maxContentWidth() {
@@ -139,6 +141,7 @@ public final class Settings {
             url != other.url || (url == UrlMode.FULL && defaultPort != other.defaultPort),
             lineNumbers != other.lineNumbers,
             view != other.view,
+            bodyColors != other.bodyColors,
             showTimestamp != other.showTimestamp,
             showResponseInfo != other.showResponseInfo
         )
@@ -167,6 +170,7 @@ public final class Settings {
         defaultPort = other.defaultPort;
         lineNumbers = other.lineNumbers;
         view = other.view;
+        bodyColors = other.bodyColors;
         showTimestamp = other.showTimestamp;
         showResponseInfo = other.showResponseInfo;
     }
