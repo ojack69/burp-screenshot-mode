@@ -98,6 +98,8 @@ final class SettingsForm extends JPanel {
     /** The built-in template the settings are based on, and what Restore defaults does in the Rules tab. */
     private final JTextArea rulesBasis = Widgets.wrappingHint("", Integer.MAX_VALUE);
     private final JButton restoreRules = Widgets.button("Restore defaults…");
+    /** At the top of the highlights: the style new highlights start with. */
+    private final JPanel newHighlightStyle = new JPanel(new BorderLayout());
     private final JTextArea appearanceBasis = Widgets.wrappingHint("", Integer.MAX_VALUE);
     /** The Width and Height rows' controls, built again with the Appearance tab. */
     private JComboBox<WidthMode> widthMode;
@@ -159,7 +161,7 @@ final class SettingsForm extends JPanel {
                 @Override
                 public void create(Rule rule, String text) {
                     if (rule instanceof HighlightRule highlight) {
-                        highlightList.addFirst(highlight);
+                        highlightList.addFirst(settings.styleNew(highlight));
                     } else {
                         redactionList.addFirst((RedactionRule) rule);
                     }
@@ -266,9 +268,12 @@ final class SettingsForm extends JPanel {
      */
     void onSelectionAction(MessagePane.SelectionAction action, String selected, RuleTarget target, int occurrence) {
         switch (action) {
-            case HIGHLIGHT -> highlightList.addFirst(HighlightRule.create(selected, target, MatchMode.STRING), false);
+            case HIGHLIGHT -> highlightList.addFirst(
+                settings.styleNew(HighlightRule.create(selected, target, MatchMode.STRING)),
+                false
+            );
             case HIGHLIGHT_OCCURRENCE -> {
-                HighlightRule rule = HighlightRule.create(selected, target, MatchMode.STRING);
+                HighlightRule rule = settings.styleNew(HighlightRule.create(selected, target, MatchMode.STRING));
                 rule.occurrence = occurrence;
                 highlightList.addFirst(rule, false);
             }
@@ -289,7 +294,7 @@ final class SettingsForm extends JPanel {
                 } else if (redaction) {
                     redactionList.addFirst(RedactionRule.forHeaders(List.of(selected), RedactionMode.REPLACE), false);
                 } else {
-                    highlightList.addFirst(HighlightRule.forHeaders(List.of(selected)), false);
+                    highlightList.addFirst(settings.styleNew(HighlightRule.forHeaders(List.of(selected))), false);
                 }
             }
         }
@@ -359,9 +364,11 @@ final class SettingsForm extends JPanel {
             "No highlights yet. Add one with + or right-click selected text in the preview.",
             settings.highlights,
             type ->
-                type == RuleType.HEADER
-                    ? HighlightRule.forHeaders(List.of())
-                    : HighlightRule.create("", RuleTarget.REQUEST, MatchMode.REGEX),
+                settings.styleNew(
+                    type == RuleType.HEADER
+                        ? HighlightRule.forHeaders(List.of())
+                        : HighlightRule.create("", RuleTarget.REQUEST, MatchMode.REGEX)
+                ),
             (rule, fields) -> RuleList.highlightEditor(rule, fields, catalog),
             expansion,
             onChange,
@@ -381,6 +388,9 @@ final class SettingsForm extends JPanel {
             onChange,
             mono
         );
+        newHighlightStyle.setOpaque(false);
+        showNewHighlightStyle();
+        highlightList.setIntro(newHighlightStyle);
         highlightList.setDeleteListener(this::showDeletedNotice);
         redactionList.setDeleteListener(this::showDeletedNotice);
         buildNotice();
@@ -389,6 +399,35 @@ final class SettingsForm extends JPanel {
         stack.addItem(highlightList);
         stack.addItem(redactionList);
         return stack;
+    }
+
+    /** The style new highlights start with, built again to show the current one. */
+    private void showNewHighlightStyle() {
+        newHighlightStyle.removeAll();
+        JPanel style = RuleList.highlightStyle(
+            settings.newHighlightMode,
+            settings.newHighlightColor,
+            "New highlight",
+            value -> {
+                settings.newHighlightMode = value;
+                onChange.run();
+            },
+            value -> {
+                settings.newHighlightColor = value;
+                onChange.run();
+            }
+        );
+        JLabel label = new JLabel("New highlights");
+        label.setLabelFor(style.getComponent(0));
+        // No gap before the label, so it lines up with the title above; when the row wraps, the lists start flush too.
+        label.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+        JPanel row = new JPanel(new WrapLayout(0, 4));
+        row.setOpaque(false);
+        row.add(label);
+        row.add(style);
+        newHighlightStyle.add(row, BorderLayout.CENTER);
+        newHighlightStyle.revalidate();
+        newHighlightStyle.repaint();
     }
 
     private void buildNotice() {
@@ -438,6 +477,7 @@ final class SettingsForm extends JPanel {
         String open = expansion.open() == null ? null : expansion.open().id;
         highlightList.reload();
         redactionList.reload();
+        showNewHighlightStyle();
         headers.reload();
         int selected = tabs.getSelectedIndex();
         // The controls show the settings they were built with: build them again.
@@ -450,6 +490,8 @@ final class SettingsForm extends JPanel {
         boolean rules =
             changed != null ||
             settings.highlights.size() != before.highlights.size() ||
+            settings.newHighlightMode != before.newHighlightMode ||
+            !settings.newHighlightColor.equals(before.newHighlightColor) ||
             settings.redactions.size() != before.redactions.size();
         Settings sameHeaders = settings.copy();
         sameHeaders.headers = before.headers;
@@ -583,6 +625,8 @@ final class SettingsForm extends JPanel {
         Settings same = settings.copy();
         same.highlights = parent.settings.highlights;
         same.redactions = parent.settings.redactions;
+        same.newHighlightMode = parent.settings.newHighlightMode;
+        same.newHighlightColor = parent.settings.newHighlightColor;
         restoreRules.setEnabled(!TemplateCodec.sameSettings(settings, same));
         restoreRules.setToolTipText("Add back the rules of " + parent.name + ", or replace yours with them");
 
@@ -652,11 +696,14 @@ final class SettingsForm extends JPanel {
             settings.highlights.addAll(parent.settings.highlights);
             settings.redactions.clear();
             settings.redactions.addAll(parent.settings.redactions);
+            settings.newHighlightMode = parent.settings.newHighlightMode;
+            settings.newHighlightColor = parent.settings.newHighlightColor;
         } else {
             return;
         }
         highlightList.reload();
         redactionList.reload();
+        showNewHighlightStyle();
         onChange.run();
     }
 

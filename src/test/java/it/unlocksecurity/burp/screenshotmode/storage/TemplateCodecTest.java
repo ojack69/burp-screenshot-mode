@@ -360,6 +360,33 @@ class TemplateCodecTest {
     }
 
     @Test
+    void keepsTheStyleOfNewHighlights() {
+        Settings settings = decodeSettings(v3(V3_SETTINGS));
+        assertEquals(HighlightMode.HIGHLIGHT, settings.newHighlightMode, "missing: the default");
+        assertEquals(HighlightRule.DEFAULT_COLOR, settings.newHighlightColor);
+        String plain = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        assertFalse(plain.contains("newHighlight"), "the default is not stored");
+
+        settings.newHighlightMode = HighlightMode.RECTANGLE;
+        settings.newHighlightColor = "#ff0000";
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+        Settings decoded = decodeSettings(encoded);
+        assertEquals(HighlightMode.RECTANGLE, decoded.newHighlightMode, "round trip");
+        assertEquals("#ff0000", decoded.newHighlightColor, "round trip");
+
+        Settings odd = decodeSettings(
+            v3(
+                V3_SETTINGS.replace(
+                    "\"showResponseInfo\": true",
+                    "\"showResponseInfo\": true, \"newHighlight\": {\"mode\": \"zigzag\", \"color\": \"red\"}"
+                )
+            )
+        );
+        assertEquals(HighlightMode.HIGHLIGHT, odd.newHighlightMode, "a style this release doesn't know");
+        assertEquals(HighlightRule.DEFAULT_COLOR, odd.newHighlightColor, "not a #rrggbb color");
+    }
+
+    @Test
     void readsTheCustomColors() {
         Settings settings = decodeSettings(
             v3(

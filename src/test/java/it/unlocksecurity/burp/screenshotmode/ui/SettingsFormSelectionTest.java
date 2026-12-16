@@ -3,10 +3,12 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionRule;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
+import it.unlocksecurity.burp.screenshotmode.model.RuleType;
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
 import it.unlocksecurity.burp.screenshotmode.storage.HeaderCatalogFile;
@@ -40,6 +42,22 @@ class SettingsFormSelectionTest {
         form.onSelectionAction(MessagePane.SelectionAction.REDACT, "secret", RuleTarget.URL, 0);
         assertEquals(count + 1, settings.redactions.size());
         assertEquals("secret", settings.redactions.getFirst().regex);
+    }
+
+    @Test
+    void givesNewHighlightsTheStyleChosenForThem() {
+        settings.newHighlightMode = HighlightMode.RECTANGLE;
+        settings.newHighlightColor = "#ff0000";
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "admin", RuleTarget.RESPONSE, 0);
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_OCCURRENCE, "id", RuleTarget.REQUEST, 2);
+        form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_HEADER, "X-Backend", RuleTarget.REQUEST, 0);
+        form.highlightList().addRuleForTests(RuleType.PATTERN);
+        form.highlightList().addRuleForTests(RuleType.HEADER);
+        assertEquals(5, settings.highlights.size());
+        for (HighlightRule rule : settings.highlights) {
+            assertEquals(HighlightMode.RECTANGLE, rule.mode);
+            assertEquals("#ff0000", rule.color);
+        }
     }
 
     @Test

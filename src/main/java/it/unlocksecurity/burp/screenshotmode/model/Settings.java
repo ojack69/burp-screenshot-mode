@@ -49,6 +49,10 @@ public final class Settings {
     /** Image pixels per pixel on screen: one of {@link #SCALES}. */
     public int scale = DEFAULT_SCALE;
     public List<HighlightRule> highlights = new ArrayList<>();
+    /** The style a new highlight starts with, whichever way it is added. */
+    public HighlightMode newHighlightMode = HighlightMode.HIGHLIGHT;
+    /** The color a new highlight starts with, as "#rrggbb". */
+    public String newHighlightColor = HighlightRule.DEFAULT_COLOR;
     public List<RedactionRule> redactions = new ArrayList<>();
     public boolean showTimestamp = false;
     public boolean showResponseInfo = true;
@@ -99,6 +103,25 @@ public final class Settings {
             }
         }
         return missing;
+    }
+
+    /** Gives a new highlight the style chosen for new highlights, and returns it. */
+    public HighlightRule styleNew(HighlightRule rule) {
+        rule.mode = newHighlightMode;
+        rule.color = newHighlightColor;
+        return rule;
+    }
+
+    /** Takes the rules, and the style of new highlights, from {@code other}: the settings of the Rules tab. */
+    public void copyRules(Settings other) {
+        List<HighlightRule> otherHighlights = other.highlights.stream().map(HighlightRule::copy).toList();
+        List<RedactionRule> otherRedactions = other.redactions.stream().map(RedactionRule::copy).toList();
+        highlights.clear();
+        highlights.addAll(otherHighlights);
+        redactions.clear();
+        redactions.addAll(otherRedactions);
+        newHighlightMode = other.newHighlightMode;
+        newHighlightColor = other.newHighlightColor;
     }
 
     /** How many settings of the Appearance tab differ from {@code other}'s. */
@@ -159,12 +182,7 @@ public final class Settings {
      * hold them.
      */
     public void copyFrom(Settings other) {
-        List<HighlightRule> otherHighlights = other.highlights.stream().map(HighlightRule::copy).toList();
-        List<RedactionRule> otherRedactions = other.redactions.stream().map(RedactionRule::copy).toList();
-        highlights.clear();
-        highlights.addAll(otherHighlights);
-        redactions.clear();
-        redactions.addAll(otherRedactions);
+        copyRules(other);
         basedOn = other.basedOn;
         headers = other.headers.copy();
         copyAppearance(other);

@@ -96,6 +96,8 @@ class SettingsTest {
         Settings other = new Settings();
         other.basedOn = "defaults";
         other.disposition = Disposition.VERTICAL;
+        other.newHighlightMode = HighlightMode.RECTANGLE;
+        other.newHighlightColor = "#ff0000";
         RedactionRule rule = named("Tokens", "t");
         other.redactions.add(rule);
 
@@ -111,6 +113,8 @@ class SettingsTest {
         assertNotSame(other.headers, settings.headers);
         assertEquals("defaults", settings.basedOn);
         assertEquals(Disposition.VERTICAL, settings.disposition);
+        assertEquals(HighlightMode.RECTANGLE, settings.newHighlightMode);
+        assertEquals("#ff0000", settings.newHighlightColor);
         assertEquals(0, settings.appearanceChanges(other));
     }
 }

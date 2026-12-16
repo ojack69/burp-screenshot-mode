@@ -100,6 +100,8 @@ final class RuleList<R extends Rule> extends JPanel {
     private final Font mono;
     private final String emptyText;
     private final Widgets.Stack box = new Widgets.Stack(0, false);
+    /** Under the title: an optional intro, then the rules. */
+    private final JPanel content = new JPanel(new BorderLayout(0, 8));
     private final Map<Rule, Row> rows = new IdentityHashMap<>();
     private Map<Object, RuleStatus> statuses = null;
     private Runnable onDelete = () -> {};
@@ -134,8 +136,15 @@ final class RuleList<R extends Rule> extends JPanel {
         }
         add.addActionListener(event -> types.show(add, 0, add.getHeight()));
         add.getAccessibleContext().setAccessibleName("Add " + title.toLowerCase() + " rule");
-        add(Widgets.section(title, null, add, box), BorderLayout.CENTER);
+        content.setOpaque(false);
+        content.add(box, BorderLayout.CENTER);
+        add(Widgets.section(title, null, add, content), BorderLayout.CENTER);
         rebuild();
+    }
+
+    /** Shows {@code intro} between the title and the rules. */
+    void setIntro(JComponent intro) {
+        content.add(intro, BorderLayout.NORTH);
     }
 
     /** The row of a rule, for tests. */
@@ -792,15 +801,41 @@ final class RuleList<R extends Rule> extends JPanel {
             });
             fields.add("Which", only);
         }
-        JComboBox<HighlightMode> mode = combo(HighlightMode.values(), rule.mode, value -> {
-            rule.mode = value;
-            fields.changed();
-        });
-        JComboBox<Widgets.ColorChoice> color = Widgets.colorCombo(Widgets.ColorChoice.HIGHLIGHT, rule.color, value -> {
-            rule.color = value;
-            fields.changed();
-        });
-        fields.add("Style", flush(mode, color));
+        fields.add(
+            "Style",
+            highlightStyle(
+                rule.mode,
+                rule.color,
+                "Highlight",
+                value -> {
+                    rule.mode = value;
+                    fields.changed();
+                },
+                value -> {
+                    rule.color = value;
+                    fields.changed();
+                }
+            )
+        );
+    }
+
+    /**
+     * The style and color of a highlight, side by side.
+     *
+     * @param name what the two lists are the style of, for their accessible names
+     */
+    static JPanel highlightStyle(
+        HighlightMode mode,
+        String color,
+        String name,
+        Consumer<HighlightMode> onMode,
+        Consumer<String> onColor
+    ) {
+        JComboBox<HighlightMode> modes = combo(HighlightMode.values(), mode, onMode);
+        JComboBox<Widgets.ColorChoice> colors = Widgets.colorCombo(Widgets.ColorChoice.HIGHLIGHT, color, onColor);
+        modes.getAccessibleContext().setAccessibleName(name + " style");
+        colors.getAccessibleContext().setAccessibleName(name + " color");
+        return flush(modes, colors);
     }
 
     /** The redaction styles, the one that removes the value first. */

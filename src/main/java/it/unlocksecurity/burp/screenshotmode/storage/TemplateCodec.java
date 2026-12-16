@@ -188,6 +188,15 @@ public final class TemplateCodec {
             highlights.add(json);
         }
         object.add("highlights", highlights);
+        if (
+            settings.newHighlightMode != HighlightMode.HIGHLIGHT ||
+            !settings.newHighlightColor.equals(HighlightRule.DEFAULT_COLOR)
+        ) {
+            JsonObject style = new JsonObject();
+            style.addProperty("mode", settings.newHighlightMode.id());
+            style.addProperty("color", settings.newHighlightColor);
+            object.add("newHighlight", style);
+        }
 
         JsonArray redactions = new JsonArray();
         for (RedactionRule rule : settings.redactions) {
@@ -337,6 +346,7 @@ public final class TemplateCodec {
         if (version < 3) {
             settings.redactions = LegacyDefaults.name(settings.redactions);
         }
+        parseNewHighlight(object.get("newHighlight"), settings);
 
         if (version < 2) {
             settings.showTimestamp = false;
@@ -527,6 +537,24 @@ public final class TemplateCodec {
             hidden |= lower.equals(lowercaseName);
         }
         return hidden;
+    }
+
+    /**
+     * The style of new highlights is optional: missing, or a part this release can't read, it is the default one.
+     */
+    private static void parseNewHighlight(JsonElement element, Settings settings) {
+        if (element == null || !element.isJsonObject()) {
+            return;
+        }
+        JsonObject style = element.getAsJsonObject();
+        JsonElement mode = style.get("mode");
+        if (mode != null && isString(mode)) {
+            settings.newHighlightMode = lenientEnum(HighlightMode.class, mode.getAsString(), HighlightMode.HIGHLIGHT);
+        }
+        JsonElement color = style.get("color");
+        if (color != null && isString(color) && color.getAsString().matches("#[0-9a-fA-F]{6}")) {
+            settings.newHighlightColor = color.getAsString().toLowerCase(java.util.Locale.ROOT);
+        }
     }
 
     private static HighlightRule parseHighlight(JsonObject object) {

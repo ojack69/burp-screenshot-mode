@@ -213,7 +213,8 @@ template import/export) run through `Widgets.inBackground`, a `SwingWorker` that
   template doesn't change follow its parent when a release changes it. Rules and appearance are copied once and never
   inherited. Copies and duplicates keep the parent. Each settings tab ends with "Based on …" and a Restore defaults
   that always takes the parent's settings (never Defaults by name, so a future built-in template works too): Rules
-  adds the missing rules (`Settings.missing`, matched by name, so built-in rules must be named) or replaces them all,
+  adds the missing rules (`Settings.missing`, matched by name, so built-in rules must be named) or replaces them all
+  along with the style of new highlights,
   Headers drops the header changes, Appearance copies the parent's (`Settings.copyAppearance`). All ask first
   (`Widgets.confirm`/`choose`: two options, the safe one primary and default).
 - Enums implement `model.Labeled`: `id()` is the stable id written to saved templates and exports, `label()` is UI
@@ -224,6 +225,10 @@ template import/export) run through `Widgets.inBackground`, a `SwingWorker` that
   (`ContentPanel.splitEvenly`: a double-click on the divider, or the messages' right-click menu), which is offered only
   where fitting to the content doesn't set the split (`ContentPanel.canSplitEvenly`: Fit to content sets the width
   side by side, the height stacked).
+- `Settings.newHighlightMode` and `newHighlightColor`, set in the "New highlights" row at the top of the Rules tab's
+  highlights, are the style every new highlight starts with (`Settings.styleNew`, applied by `SettingsForm` wherever
+  a highlight is added: +, the preview's right-click menu, the Headers tab). Stored in templates as `newHighlight`
+  only when not the default (Highlight, yellow).
 - `SettingsForm` mutates a `Settings` in place, in three tabs (Rules, Headers, Appearance), and is the sidebar of both
   the screenshot window and the template editor in `TemplatesTab`, which share its preview right-click actions
   (`onSelectionAction`). `TemplateCodec.sameSettings` (comparison of the stored form) drives the "Modified"/"Unsaved"
@@ -255,7 +260,8 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 `storage.BuiltInTemplates` at every start, so each release ships its own: edit the default hidden headers and rules
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
-(`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `basedOn`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
+(`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `basedOn`,
+`newHighlight`) default sensibly when missing; a `basedOn` this release doesn't ship reads as
 none, with the stored headers taken as the template's own. Any schema change must keep loading the templates users already saved
 or exported: bump `VERSION` with a migration when needed, and keep the migration chain working (covered by
 `TemplateCodecTest`). Templates saved before version 3 have their exact copies of the old default redactions replaced
