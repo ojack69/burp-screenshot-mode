@@ -42,6 +42,8 @@ Our priorities are:
   to talk to a screen reader.
 - The right-click actions in the preview (highlight or redact the selected text) need a mouse. The same rules can
   be added from the *Rules* tab with **+**, and the header actions from the *Headers* tab.
+- The share of the room between the request and the response is set with the mouse only: by dragging the divider
+  between them, or with *Split evenly* (a double-click on the divider, or the right-click menu of the messages).
 - The contrast of highlights, and of the colors of a custom theme, depends on the colors you pick; the extension
   doesn't check it.
 - An exported PNG has no alternative text: add it in your report.

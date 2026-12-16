@@ -72,6 +72,8 @@ final class MessagePane extends JPanel {
     private final JLabel missing = new JLabel();
     private final JPanel missingPanel = new JPanel(new BorderLayout());
     private SelectionListener selectionListener = (action, text, target, occurrence) -> {};
+    /** The screenshot whose split the menu can even out, or {@code null}. */
+    private ContentPanel splitOwner;
     private boolean scrollbarVisible;
 
     MessagePane(String titleText, RuleTarget target) {
@@ -107,6 +109,10 @@ final class MessagePane extends JPanel {
 
     void setSelectionListener(SelectionListener listener) {
         this.selectionListener = listener;
+    }
+
+    void setSplitEvenly(ContentPanel owner) {
+        this.splitOwner = owner;
     }
 
     void render(Decorated decorated, java.util.List<HttpSyntax.Token> tokens, Palette palette, Font mono, Font ui) {
@@ -271,7 +277,7 @@ final class MessagePane extends JPanel {
     }
 
     private void maybeShowMenu(MouseEvent e) {
-        showSelectionMenu(e, view, target, selectionListener);
+        showSelectionMenu(e, view, target, selectionListener, splitOwner);
     }
 
     /**
@@ -279,6 +285,17 @@ final class MessagePane extends JPanel {
      * actions on that header. The URL bar has no headers.
      */
     static void showSelectionMenu(MouseEvent e, MessageView view, RuleTarget target, SelectionListener listener) {
+        showSelectionMenu(e, view, target, listener, null);
+    }
+
+    /** As above, followed by "Split evenly" when {@code splitOwner} can split the request and response evenly. */
+    static void showSelectionMenu(
+        MouseEvent e,
+        MessageView view,
+        RuleTarget target,
+        SelectionListener listener,
+        ContentPanel splitOwner
+    ) {
         if (!e.isPopupTrigger()) {
             return;
         }
@@ -301,6 +318,15 @@ final class MessagePane extends JPanel {
             JMenuItem item = new JMenuItem(action.label);
             item.addActionListener(event -> listener.onSelectionAction(action, text, target, number));
             menu.add(item);
+        }
+        if (splitOwner != null && splitOwner.canSplitEvenly()) {
+            if (menu.getComponentCount() > 0) {
+                menu.addSeparator();
+            }
+            JMenuItem even = new JMenuItem("Split evenly");
+            even.setEnabled(!splitOwner.isSplitEven());
+            even.addActionListener(event -> splitOwner.splitEvenly());
+            menu.add(even);
         }
         if (menu.getComponentCount() > 0) {
             menu.show(view, e.getX(), e.getY());

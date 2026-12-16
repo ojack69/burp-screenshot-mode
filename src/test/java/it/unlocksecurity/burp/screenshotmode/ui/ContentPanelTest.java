@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unlocksecurity.burp.screenshotmode.model.Disposition;
+import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
 import it.unlocksecurity.burp.screenshotmode.model.MatchMode;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionMode;
@@ -12,6 +14,7 @@ import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
 import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.model.ViewMode;
+import it.unlocksecurity.burp.screenshotmode.model.WidthMode;
 import it.unlocksecurity.burp.screenshotmode.render.MessageData;
 import it.unlocksecurity.burp.screenshotmode.render.MessageText;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
@@ -66,6 +69,47 @@ class ContentPanelTest {
             split.setDividerLocation(200);
         });
         assertEquals(1, saved.size(), "a move by the user is");
+    }
+
+    @Test
+    void splitsEvenlyOnlyASplitTheUserSets() throws Throwable {
+        Settings settings = BuiltInTemplates.defaults();
+        settings.disposition = Disposition.VERTICAL;
+        settings.widthMode = WidthMode.CONTENT;
+        settings.heightMode = HeightMode.PIXEL;
+        ContentPanel content = rendered("https://x/", settings);
+        List<Double> saved = new java.util.ArrayList<>();
+        onEdt(() -> {
+            content.setSize(600, 800);
+            RenderPreviewTest.layoutTree(content);
+            content.setSplitRatioListener(saved::add);
+            content.setSplitRatio(0.3);
+        });
+        assertTrue(content.canSplitEvenly(), "stacked: the width fitting the content doesn't set the split");
+        assertFalse(content.isSplitEven());
+        onEdt(content::splitEvenly);
+        assertTrue(content.isSplitEven());
+        assertEquals(List.of(0.5), saved, "like a move by the user");
+
+        settings.heightMode = HeightMode.CONTENT;
+        onEdt(() -> content.render(sample(), settings, Palette.LIGHT, FONT, FONT, null, null));
+        assertFalse(content.canSplitEvenly(), "stacked, fitting the height sets the split");
+
+        settings.disposition = Disposition.HORIZONTAL;
+        onEdt(() -> content.render(sample(), settings, Palette.LIGHT, FONT, FONT, null, null));
+        assertFalse(content.canSplitEvenly(), "side by side, fitting the width sets the split");
+
+        settings.widthMode = WidthMode.A4;
+        onEdt(() -> content.render(sample(), settings, Palette.LIGHT, FONT, FONT, null, null));
+        assertTrue(content.canSplitEvenly());
+
+        settings.messages = MessageMode.REQUEST;
+        onEdt(() -> content.render(sample(), settings, Palette.LIGHT, FONT, FONT, null, null));
+        assertFalse(content.canSplitEvenly(), "one message has no split");
+    }
+
+    private static MessageData sample() {
+        return new MessageData("key", "https://x/", "GET / HTTP/1.1\n", "HTTP/1.1 200 OK\n", 0, null, null);
     }
 
     @Test

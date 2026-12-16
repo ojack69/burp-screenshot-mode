@@ -220,7 +220,10 @@ template import/export) run through `Widgets.inBackground`, a `SwingWorker` that
   text. Never change an existing `id()`.
 - `ScreenshotLauncher` keeps one dialog open at a time and an LRU (50) of per-message `SessionState` (settings copy,
   template id, split ratio). Edits in the screenshot window affect only that session until the user explicitly
-  updates/saves a template.
+  updates/saves a template. The split ratio moves with the divider, or back to even with "Split evenly"
+  (`ContentPanel.splitEvenly`: a double-click on the divider, or the messages' right-click menu), which is offered only
+  where fitting to the content doesn't set the split (`ContentPanel.canSplitEvenly`: Fit to content sets the width
+  side by side, the height stacked).
 - `SettingsForm` mutates a `Settings` in place, in three tabs (Rules, Headers, Appearance), and is the sidebar of both
   the screenshot window and the template editor in `TemplatesTab`, which share its preview right-click actions
   (`onSelectionAction`). `TemplateCodec.sameSettings` (comparison of the stored form) drives the "Modified"/"Unsaved"

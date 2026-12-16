@@ -2,6 +2,7 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
+import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
 import it.unlocksecurity.burp.screenshotmode.model.MessageMode;
 import it.unlocksecurity.burp.screenshotmode.model.Rule;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
@@ -9,6 +10,7 @@ import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.TextSizeMode;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.model.ViewMode;
+import it.unlocksecurity.burp.screenshotmode.model.WidthMode;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.HeaderFilter;
 import it.unlocksecurity.burp.screenshotmode.render.HttpSyntax;
@@ -75,6 +77,8 @@ final class ContentPanel extends JPanel {
     /** The only part shown, or {@code null} for the whole screenshot. */
     private RuleTarget only;
     private double splitRatio = 0.5;
+    /** Whether fitting to the content sets the split, so the user's split doesn't last. */
+    private boolean splitFitted;
     private boolean applyingRatio;
     private DoubleConsumer splitRatioListener = ratio -> {};
     private Consumer<String> errorListener = message -> {};
@@ -127,6 +131,9 @@ final class ContentPanel extends JPanel {
         footer.add(timestampLabel, BorderLayout.WEST);
         footer.add(responseInfoLabel, BorderLayout.EAST);
 
+        split.onDoubleClick = this::splitEvenly;
+        requestPane.setSplitEvenly(this);
+        responsePane.setSplitEvenly(this);
         split.setResizeWeight(splitRatio);
         split.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, event -> {
             // The split pane moves the divider itself while sharing out a change of size, rounding as it goes:
@@ -196,6 +203,26 @@ final class ContentPanel extends JPanel {
             splitRatioListener.accept(ratio);
         }
         return split.getDividerLocation() != before;
+    }
+
+    /**
+     * Whether "Split evenly" can be offered: both messages shown, a split the user sets rather than one that fits the
+     * content.
+     */
+    boolean canSplitEvenly() {
+        return requestPane.isVisible() && responsePane.isVisible() && split.isVisible() && !splitFitted;
+    }
+
+    /** Whether the request and response already share the room evenly. */
+    boolean isSplitEven() {
+        return Math.abs(splitRatio - 0.5) < 1e-9;
+    }
+
+    /** Gives the request and response the same width, side by side, or height, stacked, as if the user had. */
+    void splitEvenly() {
+        if (canSplitEvenly()) {
+            fitSplitRatio(0.5);
+        }
     }
 
     /** The width that shows every line of the URL bar, the request and the response whole, without wrapping. */
@@ -322,6 +349,10 @@ final class ContentPanel extends JPanel {
             renderPane(responsePane, data.responseText(), RuleTarget.RESPONSE, settings, palette, mono, ui);
         }
 
+        splitFitted =
+            settings.disposition == Disposition.HORIZONTAL
+                ? settings.widthMode == WidthMode.CONTENT
+                : settings.heightMode == HeightMode.CONTENT;
         int orientation =
             settings.disposition == Disposition.HORIZONTAL ? JSplitPane.HORIZONTAL_SPLIT : JSplitPane.VERTICAL_SPLIT;
         if (split.getOrientation() != orientation) {
@@ -580,6 +611,7 @@ final class ContentPanel extends JPanel {
 
         private Color dividerColor = Color.GRAY;
         private boolean layingOut;
+        private Runnable onDoubleClick = () -> {};
 
         PlainSplitPane(MessagePane left, MessagePane right) {
             super(JSplitPane.HORIZONTAL_SPLIT, left, right);
@@ -609,7 +641,7 @@ final class ContentPanel extends JPanel {
                 new BasicSplitPaneUI() {
                     @Override
                     public BasicSplitPaneDivider createDefaultDivider() {
-                        return new BasicSplitPaneDivider(this) {
+                        BasicSplitPaneDivider divider = new BasicSplitPaneDivider(this) {
                             @Override
                             public void paint(Graphics g) {
                                 g.setColor(dividerColor);
@@ -619,6 +651,17 @@ final class ContentPanel extends JPanel {
                             @Override
                             public void setBorder(Border border) {}
                         };
+                        divider.addMouseListener(
+                            new MouseAdapter() {
+                                @Override
+                                public void mouseClicked(MouseEvent e) {
+                                    if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                                        onDoubleClick.run();
+                                    }
+                                }
+                            }
+                        );
+                        return divider;
                     }
                 }
             );
