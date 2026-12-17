@@ -2,10 +2,12 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
 import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
+import it.unlocksecurity.burp.screenshotmode.model.DecodedLayout;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
@@ -654,10 +656,55 @@ class ContentPanelTest {
         assertFalse(plain.decodedPane().isVisible());
 
         rule.regex = b64("hello world");
-        settings.showDecoded = false;
+        settings.decodedLayout = DecodedLayout.HIDDEN;
         ContentPanel hidden = renderedMessage("GET /" + rule.regex + " HTTP/1.1\n", null, settings);
         assertEquals(1, hidden.decoded().size(), "decoded, as the rule's editor shows");
         assertFalse(hidden.decodedPane().isVisible(), "but not in the screenshot");
+    }
+
+    @Test
+    void splitsTheDecodedValuesUnderEachMessage() throws Throwable {
+        Settings settings = new Settings();
+        HighlightRule rule = HighlightRule.create("[A-Za-z0-9+/]{12,}={0,2}", RuleTarget.REQUEST, MatchMode.REGEX);
+        rule.targets = EnumSet.of(RuleTarget.URL, RuleTarget.REQUEST, RuleTarget.RESPONSE);
+        rule.decodeMode = DecodeMode.AUTO;
+        settings.highlights.add(rule);
+        settings.decodedLayout = DecodedLayout.SPLIT;
+        String request = "GET / HTTP/1.1\nX-A: " + b64("in the request") + "\n";
+        String response = "HTTP/1.1 200 OK\n\n" + b64("in the response");
+        ContentPanel both = renderedMessage(request, response, settings);
+        assertFalse(both.decodedPane().isVisible(), "no pane under both messages");
+        assertEquals(
+            List.of("in the url", "in the request"),
+            texts(both.decodedPane(RuleTarget.REQUEST)),
+            "the URL bar's values with the request"
+        );
+        assertEquals(List.of("in the response"), texts(both.decodedPane(RuleTarget.RESPONSE)));
+        assertTrue(both.decodedPane(RuleTarget.REQUEST).isVisible());
+        assertSame(both.requestPane(), both.decodedPane(RuleTarget.REQUEST).getParent(), "inside the request's pane");
+        assertSame(both.responsePane(), both.decodedPane(RuleTarget.RESPONSE).getParent());
+
+        settings.messages = MessageMode.RESPONSE;
+        ContentPanel alone = renderedMessage(request, response, settings);
+        assertEquals(
+            List.of("in the url", "in the response"),
+            texts(alone.decodedPane(RuleTarget.RESPONSE)),
+            "with the response when it is shown alone"
+        );
+        assertFalse(alone.decodedPane(RuleTarget.REQUEST).isVisible());
+
+        settings.messages = MessageMode.BOTH;
+        settings.decodedLayout = DecodedLayout.STACKED;
+        ContentPanel stacked = renderedMessage(request, response, settings);
+        assertEquals(List.of("in the url", "in the request", "in the response"), texts(stacked.decodedPane()));
+        assertTrue(stacked.decodedPane().isVisible());
+        assertFalse(stacked.decodedPane(RuleTarget.REQUEST).isVisible());
+        assertFalse(stacked.decodedPane(RuleTarget.RESPONSE).isVisible());
+    }
+
+    /** The decoded values a pane shows, in order. */
+    private static List<String> texts(DecodedPane pane) {
+        return pane.values().stream().map(MessageView::text).toList();
     }
 
     @Test

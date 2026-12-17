@@ -119,6 +119,11 @@ final class MessagePane extends JPanel {
         );
     }
 
+    /** Puts {@code below} under the text, inside the pane: what was decoded from this message. */
+    void setBelow(JComponent below) {
+        add(below, BorderLayout.SOUTH);
+    }
+
     void setSelectionListener(SelectionListener listener) {
         this.selectionListener = listener;
     }

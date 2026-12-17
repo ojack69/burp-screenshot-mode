@@ -10,6 +10,7 @@ import com.google.gson.JsonPrimitive;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
 import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
+import it.unlocksecurity.burp.screenshotmode.model.DecodedLayout;
 import it.unlocksecurity.burp.screenshotmode.model.Direction;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
@@ -231,8 +232,8 @@ public final class TemplateCodec {
 
         object.addProperty("showTimestamp", settings.showTimestamp);
         object.addProperty("showResponseInfo", settings.showResponseInfo);
-        if (!settings.showDecoded) {
-            object.addProperty("showDecoded", false);
+        if (settings.decodedLayout != DecodedLayout.STACKED) {
+            object.addProperty("decoded", settings.decodedLayout.id());
         }
         object.addProperty("theme", settings.theme.id());
         if (settings.theme == ThemeMode.CUSTOM) {
@@ -388,7 +389,11 @@ public final class TemplateCodec {
             settings.showTimestamp = optionalBoolean(object, "showTimestamp", false);
             settings.showResponseInfo = optionalBoolean(object, "showResponseInfo", true);
         }
-        settings.showDecoded = optionalBoolean(object, "showDecoded", true);
+        JsonElement decoded = object.get("decoded");
+        settings.decodedLayout =
+            decoded != null && isString(decoded)
+                ? lenientEnum(DecodedLayout.class, decoded.getAsString(), DecodedLayout.STACKED)
+                : DecodedLayout.STACKED;
 
         JsonElement theme = object.get("theme");
         settings.theme =

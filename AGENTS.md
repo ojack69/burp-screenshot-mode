@@ -185,8 +185,10 @@ redactions and the URL bar cuts) and asking `RuleEngine.occurrenceAt`; its card 
 A highlight can also mark a match over several rows as one block (`HighlightRule.block`, stored only when set):
 `Decorated.Span.block` carries it to `MessageView`, which paints the union of the rows (`RowRects.union`).
 A highlight can decode what it marks (`HighlightRule.decodeMode`: Off, Auto, or Steps with `decodeSteps`) into a pane
-under the messages (`ui.DecodedPane`, above the footer, full width in both layouts; Appearance › Decoded,
-`Settings.showDecoded`). `ContentPanel` collects the text from the ranges `RuleEngine` reports as painted (the
+(`ui.DecodedPane`; Appearance › Decoded, `Settings.decodedLayout`): Stacked puts one pane under the messages, above the
+footer, full width in both layouts; Split puts one inside each `MessagePane`, under its text (`MessagePane.setBelow`),
+with the URL bar's values under the request, or under the response when it is shown alone, so fitting the height
+needs nothing more; a single part shown in the template editor always uses the stacked pane. `ContentPanel` collects the text from the ranges `RuleEngine` reports as painted (the
 `HitListener`), so a highlight dropped for overlapping a redaction decodes nothing and the pane never shows what a
 redaction hides; decoded text itself is not run through the redactions, which the rule's editor says. A header rule
 decodes the header's value; the URL bar only what it shows. Entries follow the screenshot (URL bar, request,
@@ -299,7 +301,7 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
 (`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `basedOn`,
-`newHighlight`, `requestBodyColors`, `responseBodyColors`, `showDecoded`; a highlight's `decode`; one `bodyColors`
+`newHighlight`, `requestBodyColors`, `responseBodyColors`, `decoded`; a highlight's `decode`; one `bodyColors`
 before, read for both) default sensibly
 when missing; a `basedOn` this release doesn't ship reads as
 none, with the stored headers taken as the template's own. Any schema change must keep loading the templates users already saved

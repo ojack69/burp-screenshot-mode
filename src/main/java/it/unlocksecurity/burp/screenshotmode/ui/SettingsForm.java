@@ -1,6 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
+import it.unlocksecurity.burp.screenshotmode.model.DecodedLayout;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -931,12 +932,11 @@ final class SettingsForm extends JPanel {
         addRow(grid, row++, "Syntax colors", flush(requestColors, responseColors), null, false);
 
         // In the order they show, under the messages: what the highlights decode, then the footer.
-        SegmentedControl<Boolean> decoded = new SegmentedControl<>(
-            new Boolean[] { true, false },
-            settings.showDecoded,
-            shown -> shown ? "Shown" : "Hidden",
+        SegmentedControl<DecodedLayout> decoded = Widgets.segmented(
+            DecodedLayout.values(),
+            settings.decodedLayout,
             value -> {
-                settings.showDecoded = value;
+                settings.decodedLayout = value;
                 onChange.run();
             }
         );
@@ -945,7 +945,7 @@ final class SettingsForm extends JPanel {
             row++,
             "Decoded",
             decoded,
-            "The values of the highlights set to decode, in a pane under the messages",
+            "The values of the highlights set to decode: in one pane under the messages, or under each message",
             false
         );
 

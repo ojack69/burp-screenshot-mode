@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import it.unlocksecurity.burp.screenshotmode.model.ColorRole;
 import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
 import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
+import it.unlocksecurity.burp.screenshotmode.model.DecodedLayout;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -305,7 +306,7 @@ class TemplateCodecTest {
     }
 
     @Test
-    void roundTripsHowAHighlightDecodesAndWhetherThePaneShows() {
+    void roundTripsHowAHighlightDecodesAndWhereTheValuesShow() {
         Settings settings = new Settings();
         HighlightRule auto = HighlightRule.create("a", RuleTarget.REQUEST, MatchMode.STRING);
         auto.decodeMode = DecodeMode.AUTO;
@@ -314,16 +315,27 @@ class TemplateCodecTest {
         steps.decodeSteps = List.of(DecodeStep.URL, DecodeStep.BASE64);
         HighlightRule off = HighlightRule.create("c", RuleTarget.REQUEST, MatchMode.STRING);
         settings.highlights.addAll(List.of(auto, steps, off));
-        settings.showDecoded = false;
+        settings.decodedLayout = DecodedLayout.SPLIT;
         String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
         assertEquals(2, encoded.split("\"decode\"", -1).length - 1, "stored only when on: " + encoded);
         Settings decoded = decodeSettings(encoded);
         assertEquals(DecodeMode.AUTO, decoded.highlights.get(0).decodeMode);
         assertEquals(List.of(DecodeStep.URL, DecodeStep.BASE64), decoded.highlights.get(1).decodeSteps);
         assertEquals(DecodeMode.OFF, decoded.highlights.get(2).decodeMode);
-        assertFalse(decoded.showDecoded);
+        assertEquals(DecodedLayout.SPLIT, decoded.decodedLayout);
+        assertTrue(encoded.contains("\"decoded\": \"split\""), encoded);
         assertTrue(TemplateCodec.sameSettings(settings, decoded));
-        assertTrue(decodeSettings(v3(V3_SETTINGS)).showDecoded, "shown in templates saved before it existed");
+        assertEquals(
+            DecodedLayout.STACKED,
+            decodeSettings(v3(V3_SETTINGS)).decodedLayout,
+            "stacked in templates saved before it existed"
+        );
+        assertFalse(
+            TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", new Settings())), "t1")).contains(
+                "\"decoded\""
+            ),
+            "the default is not stored"
+        );
     }
 
     @Test

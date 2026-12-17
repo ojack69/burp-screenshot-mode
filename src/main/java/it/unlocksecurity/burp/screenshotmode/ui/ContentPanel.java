@@ -1,6 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.DecodeMode;
+import it.unlocksecurity.burp.screenshotmode.model.DecodedLayout;
 import it.unlocksecurity.burp.screenshotmode.model.Disposition;
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeaderCatalog;
@@ -54,6 +55,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -84,7 +86,11 @@ final class ContentPanel extends JPanel {
     private final FooterLabel roundTripLabel = new FooterLabel(FooterItem.ROUND_TRIP);
     /** Whether the footer shows under the only part shown, for the footer rules. */
     private boolean footerWithPart;
+    /** The decoded values of the whole screenshot, under the messages: the Stacked layout. */
     private final DecodedPane decodedPane = new DecodedPane();
+    /** The decoded values of each message, under it: the Split layout. */
+    private final DecodedPane requestDecodedPane = new DecodedPane();
+    private final DecodedPane responseDecodedPane = new DecodedPane();
     /** Whether the decoded values show under the only part shown, for the rules that decode. */
     private boolean decodedWithPart;
     /** What the decoding highlights marked in the last render, in the order found. */
@@ -176,6 +182,8 @@ final class ContentPanel extends JPanel {
             );
         }
 
+        requestPane.setBelow(requestDecodedPane);
+        responsePane.setBelow(responseDecodedPane);
         split.onDoubleClick = this::splitEvenly;
         requestPane.setSplitEvenly(this);
         responsePane.setSplitEvenly(this);
@@ -203,7 +211,8 @@ final class ContentPanel extends JPanel {
 
         add(urlHeader, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
-        // Under the messages, full width whichever way they are laid out: the decoded values, then the footer.
+        // Under the messages, full width whichever way they are laid out: the decoded values when stacked, then the
+        // footer.
         JPanel below = new JPanel(new BorderLayout());
         below.setOpaque(false);
         below.add(decodedPane, BorderLayout.CENTER);
@@ -495,8 +504,17 @@ final class ContentPanel extends JPanel {
             SwingUtilities.invokeLater(this::applySplitRatio);
         }
         decoded = decodedEntries();
-        decodedPane.setVisible((only == null || decodedWithPart) && settings.showDecoded && !decoded.isEmpty());
-        decodedPane.render(decoded, palette, mono, ui);
+        boolean decodedShown = (only == null || decodedWithPart) && settings.decodedLayout != DecodedLayout.HIDDEN;
+        // A single part shown has no other message to split from: its values stay under it, in one pane.
+        boolean decodedSplit = only == null && settings.decodedLayout == DecodedLayout.SPLIT;
+        // The URL bar's values go with the request, or with the response when it is shown alone.
+        Predicate<DecodedPane.Entry> withRequest = entry ->
+            request ? entry.target() != RuleTarget.RESPONSE : entry.target() == RuleTarget.REQUEST;
+        List<DecodedPane.Entry> underRequest = decoded.stream().filter(withRequest).toList();
+        List<DecodedPane.Entry> underResponse = decoded.stream().filter(withRequest.negate()).toList();
+        renderDecoded(decodedPane, decodedShown && !decodedSplit ? decoded : List.of(), palette, mono, ui);
+        renderDecoded(requestDecodedPane, decodedShown && decodedSplit ? underRequest : List.of(), palette, mono, ui);
+        renderDecoded(responseDecodedPane, decodedShown && decodedSplit ? underResponse : List.of(), palette, mono, ui);
         footer.setVisible((only == null || footerWithPart) && !items.isEmpty());
         footer.setBackground(palette.background());
         // The items' own padding makes up the rest, so the text sits where it did before they could be highlighted.
@@ -543,6 +561,18 @@ final class ContentPanel extends JPanel {
 
         revalidate();
         repaint();
+    }
+
+    /** Shows {@code entries} in {@code pane}, which is hidden without any. */
+    private static void renderDecoded(
+        DecodedPane pane,
+        List<DecodedPane.Entry> entries,
+        Palette palette,
+        Font mono,
+        Font ui
+    ) {
+        pane.setVisible(!entries.isEmpty());
+        pane.render(entries, palette, mono, ui);
     }
 
     private void renderPane(
@@ -677,7 +707,7 @@ final class ContentPanel extends JPanel {
             if (result.isEmpty() || !seen.computeIfAbsent(rule, r -> new HashSet<>()).add(result.get().text())) {
                 continue;
             }
-            entries.add(new DecodedPane.Entry(rule, hit.text(), result.get()));
+            entries.add(new DecodedPane.Entry(hit.target(), rule, hit.text(), result.get()));
             decodedCounts.merge(rule, 1, Integer::sum);
         }
         return entries;
@@ -693,8 +723,14 @@ final class ContentPanel extends JPanel {
         return decodedCounts;
     }
 
+    /** The pane of the Stacked layout, under the messages. */
     DecodedPane decodedPane() {
         return decodedPane;
+    }
+
+    /** The pane of the Split layout under the request or the response. */
+    DecodedPane decodedPane(RuleTarget message) {
+        return message == RuleTarget.RESPONSE ? responseDecodedPane : requestDecodedPane;
     }
 
     /** The items of the footer, for tests. */

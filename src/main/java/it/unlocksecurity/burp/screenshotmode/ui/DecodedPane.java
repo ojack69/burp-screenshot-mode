@@ -2,6 +2,7 @@ package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.DecodeStep;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
+import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
 import it.unlocksecurity.burp.screenshotmode.render.Decoding;
 import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
@@ -21,8 +22,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 /**
- * The values the highlights decode, under the messages, as Burp's Inspector shows them: for each, the rule's color,
- * its name or the encoded text, how it was decoded, and the decoded value in the message font.
+ * The values the highlights decode, under the messages or under one of them, as Burp's Inspector shows them: for each,
+ * the rule's color, its name or the encoded text, how it was decoded, and the decoded value in the message font.
  */
 final class DecodedPane extends JPanel {
 
@@ -30,11 +31,12 @@ final class DecodedPane extends JPanel {
     static final int ENCODED_SHOWN = 48;
 
     /**
+     * @param target  where the value is: the URL bar, the request or the response
      * @param rule    the highlight that marked the value
      * @param encoded the text it marked
      * @param result  how it decodes
      */
-    record Entry(HighlightRule rule, String encoded, Decoding.Result result) {
+    record Entry(RuleTarget target, HighlightRule rule, String encoded, Decoding.Result result) {
         /** The entry's title: the rule's name, else the start of the encoded text. */
         String title() {
             if (!rule.name.isBlank()) {
@@ -102,10 +104,13 @@ final class DecodedPane extends JPanel {
         how.setFont(small);
         how.setForeground(palette.muted());
 
-        JPanel heading = new JPanel(new BorderLayout(10, 0));
+        // How it was decoded goes under the name when they don't fit side by side, as under a single message.
+        WrapLayout wrap = WrapLayout.formRow(10, 2);
+        wrap.setAlignOnBaseline(true);
+        JPanel heading = new JPanel(wrap);
         heading.setOpaque(false);
-        heading.add(name, BorderLayout.WEST);
-        heading.add(how, BorderLayout.CENTER);
+        heading.add(name);
+        heading.add(how);
 
         // The view is opaque (blur paints it offscreen), so it sits inside the rounded box, as in the URL bar.
         MessageView value = new MessageView(0);
