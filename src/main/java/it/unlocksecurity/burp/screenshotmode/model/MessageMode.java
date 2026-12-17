@@ -14,12 +14,12 @@ public enum MessageMode implements Labeled {
         this.label = label;
     }
 
-    /** Whether the message of {@code target} is shown; the URL bar has a setting of its own. */
+    /** Whether the message of {@code target} is shown; the URL bar and the decoded values have settings of their own. */
     public boolean shows(RuleTarget target) {
         return switch (target) {
             case REQUEST -> this != RESPONSE;
             case RESPONSE -> this != REQUEST;
-            case URL -> true;
+            case URL, DECODED -> true;
         };
     }
 

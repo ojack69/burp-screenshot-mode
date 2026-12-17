@@ -41,8 +41,9 @@ public abstract sealed class Rule permits HighlightRule, RedactionRule {
             return false;
         }
         return switch (type) {
-            case HEADER -> target != RuleTarget.URL;
-            case PATTERN -> targets.contains(target);
+            case HEADER -> target == RuleTarget.REQUEST || target == RuleTarget.RESPONSE;
+            // Decoded values are never redacted, whatever a hand-edited template says.
+            case PATTERN -> targets.contains(target) && (target != RuleTarget.DECODED || this instanceof HighlightRule);
             case FOOTER -> false;
         };
     }

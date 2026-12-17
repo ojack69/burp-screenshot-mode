@@ -322,11 +322,14 @@ final class MessagePane extends JPanel {
             return;
         }
         String selected = view.getSelectedText();
-        String header = target == RuleTarget.URL ? null : headerAt(view.getText(), view.viewToModel2D(e.getPoint()));
-        int occurrence = selected == null || selected.isEmpty() ? 0 : occurrence(view, selected, target);
+        boolean message = target == RuleTarget.REQUEST || target == RuleTarget.RESPONSE;
+        String header = message ? headerAt(view.getText(), view.viewToModel2D(e.getPoint())) : null;
+        // A decoded value can only be highlighted: it is never redacted, and its occurrences are counted per value.
+        boolean decoded = target == RuleTarget.DECODED;
+        int occurrence = selected == null || selected.isEmpty() || decoded ? 0 : occurrence(view, selected, target);
         JPopupMenu menu = new JPopupMenu();
         for (SelectionAction action : SelectionAction.values()) {
-            if (action.scope == SelectionAction.Scope.FOOTER) {
+            if (action.scope == SelectionAction.Scope.FOOTER || (decoded && action != SelectionAction.HIGHLIGHT)) {
                 continue;
             }
             String text = action.scope == SelectionAction.Scope.HEADER ? header : selected;

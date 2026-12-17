@@ -12,8 +12,11 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -61,6 +64,7 @@ final class DecodedPane extends JPanel {
     private final JLabel title = new JLabel("Decoded");
     private final JPanel body = new JPanel();
     private final List<MessageView> values = new ArrayList<>();
+    private MessagePane.SelectionListener selectionListener = (action, text, target, occurrence) -> {};
 
     DecodedPane() {
         super(new BorderLayout());
@@ -70,7 +74,14 @@ final class DecodedPane extends JPanel {
         add(body, BorderLayout.CENTER);
     }
 
-    void render(List<Entry> entries, Palette palette, Font mono, Font ui) {
+    void setSelectionListener(MessagePane.SelectionListener listener) {
+        selectionListener = listener;
+    }
+
+    /**
+     * @param decorate what the highlights that apply to the decoded values make of a value; never decoded again
+     */
+    void render(List<Entry> entries, Palette palette, Font mono, Font ui, Function<String, Decorated> decorate) {
         setBackground(palette.background());
         setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, palette.border()));
         title.setFont(ui.deriveFont(Font.BOLD));
@@ -88,13 +99,13 @@ final class DecodedPane extends JPanel {
         body.setBorder(BorderFactory.createEmptyBorder(4, 12, 10, 12));
         Font small = ui.deriveFont(ui.getSize2D() - 1);
         for (Entry entry : entries) {
-            body.add(entry(entry, palette, mono, ui, small));
+            body.add(entry(entry, palette, mono, ui, small, decorate.apply(entry.result().text())));
         }
         revalidate();
         repaint();
     }
 
-    private JPanel entry(Entry entry, Palette palette, Font mono, Font ui, Font small) {
+    private JPanel entry(Entry entry, Palette palette, Font mono, Font ui, Font small, Decorated shown) {
         JLabel name = new JLabel(entry.title());
         name.setIcon(new Widgets.SwatchIcon(RuleEngine.parseColor(entry.rule().color, Color.YELLOW), 10));
         name.setIconTextGap(6);
@@ -115,7 +126,20 @@ final class DecodedPane extends JPanel {
         // The view is opaque (blur paints it offscreen), so it sits inside the rounded box, as in the URL bar.
         MessageView value = new MessageView(0);
         value.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-        value.render(new Decorated(entry.result().text(), List.of()), List.of(), palette, mono);
+        value.render(shown, List.of(), palette, mono);
+        value.addMouseListener(
+            new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    MessagePane.showSelectionMenu(e, value, RuleTarget.DECODED, selectionListener);
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    MessagePane.showSelectionMenu(e, value, RuleTarget.DECODED, selectionListener);
+                }
+            }
+        );
         value.setBackground(palette.codeBackground());
         // A wrapping text only knows its height once it has a width: lay out again after the first pass.
         value.addComponentListener(

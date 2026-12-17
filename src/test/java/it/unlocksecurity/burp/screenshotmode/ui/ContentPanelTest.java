@@ -21,11 +21,13 @@ import it.unlocksecurity.burp.screenshotmode.model.Settings;
 import it.unlocksecurity.burp.screenshotmode.model.UrlMode;
 import it.unlocksecurity.burp.screenshotmode.model.ViewMode;
 import it.unlocksecurity.burp.screenshotmode.model.WidthMode;
+import it.unlocksecurity.burp.screenshotmode.render.Decorated;
 import it.unlocksecurity.burp.screenshotmode.render.MessageData;
 import it.unlocksecurity.burp.screenshotmode.render.MessageText;
 import it.unlocksecurity.burp.screenshotmode.render.Palette;
 import it.unlocksecurity.burp.screenshotmode.render.RuleStatus;
 import it.unlocksecurity.burp.screenshotmode.storage.BuiltInTemplates;
+import java.awt.Color;
 import java.awt.Font;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
@@ -700,6 +702,47 @@ class ContentPanelTest {
         assertTrue(stacked.decodedPane().isVisible());
         assertFalse(stacked.decodedPane(RuleTarget.REQUEST).isVisible());
         assertFalse(stacked.decodedPane(RuleTarget.RESPONSE).isVisible());
+    }
+
+    @Test
+    void highlightsInTheDecodedValuesWithoutDecodingThemAgain() throws Throwable {
+        Settings settings = new Settings();
+        // Base64 of Base64, so that decoding what is marked in the decoded value would give another value.
+        String inner = b64("admin");
+        HighlightRule decoder = HighlightRule.create(b64(inner), RuleTarget.REQUEST, MatchMode.STRING);
+        decoder.decodeSteps = List.of(DecodeStep.BASE64);
+        decoder.decodeMode = DecodeMode.STEPS;
+        HighlightRule inDecoded = HighlightRule.create(inner, RuleTarget.DECODED, MatchMode.STRING);
+        inDecoded.decodeMode = DecodeMode.AUTO;
+        settings.highlights.addAll(List.of(decoder, inDecoded));
+        ContentPanel content = renderedMessage("GET /" + b64(inner) + " HTTP/1.1\n", null, settings);
+
+        assertEquals(1, content.decoded().size(), "what the highlight marks in a decoded value is never decoded");
+        MessageView value = content.decodedPane().values().getFirst();
+        assertEquals(inner, value.text());
+        assertEquals(
+            List.of(new Decorated.Span(0, inner.length(), Decorated.Kind.HIGHLIGHT, Color.YELLOW)),
+            value.decorated().spans(Decorated.Kind.HIGHLIGHT)
+        );
+        assertEquals(new RuleStatus(1, null, null), content.ruleStatuses().get(inDecoded));
+        assertEquals(
+            new RuleStatus(1, null, null),
+            content.ruleStatuses().get(decoder),
+            "its match in the request only"
+        );
+    }
+
+    @Test
+    void neverRedactsOrHighlightsAHeaderInTheDecodedValues() {
+        RedactionRule redaction = RedactionRule.create(
+            "x",
+            RuleTarget.DECODED,
+            RedactionMode.REPLACE,
+            MatchMode.STRING
+        );
+        assertFalse(redaction.appliesTo(RuleTarget.DECODED), "a hand-edited template can't redact decoded values");
+        assertFalse(HighlightRule.forHeaders(List.of("Cookie")).appliesTo(RuleTarget.DECODED));
+        assertTrue(HighlightRule.create("x", RuleTarget.DECODED, MatchMode.STRING).appliesTo(RuleTarget.DECODED));
     }
 
     /** The decoded values a pane shows, in order. */

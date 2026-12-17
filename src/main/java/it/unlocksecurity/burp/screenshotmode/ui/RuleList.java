@@ -937,7 +937,7 @@ final class RuleList<R extends Rule> extends JPanel {
         JPanel steps = new JPanel(WrapLayout.formRow(6, 4));
         steps.setOpaque(false);
         JTextArea redactions = Widgets.wrappingHint(
-            "Decoded values show as decoded: redactions don't apply to them.",
+            "Decoded values show as decoded: redactions don't apply to them, and they are never decoded again.",
             260
         );
         JTextArea nothing = Widgets.wrappingHint("Nothing to decode in this message.", 260);
@@ -1201,6 +1201,9 @@ final class RuleList<R extends Rule> extends JPanel {
         nowhere.setVisible(rule.targets.isEmpty());
         JPanel targets = flush(10);
         for (RuleTarget target : RuleTarget.values()) {
+            if (target == RuleTarget.DECODED && !(rule instanceof HighlightRule)) {
+                continue;
+            }
             JCheckBox box = new JCheckBox(target.label(), rule.targets.contains(target));
             box.setOpaque(false);
             box.addActionListener(event -> {

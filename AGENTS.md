@@ -190,7 +190,12 @@ footer, full width in both layouts; Split puts one inside each `MessagePane`, un
 with the URL bar's values under the request, or under the response when it is shown alone, so fitting the height
 needs nothing more; a single part shown in the template editor always uses the stacked pane. `ContentPanel` collects the text from the ranges `RuleEngine` reports as painted (the
 `HitListener`), so a highlight dropped for overlapping a redaction decodes nothing and the pane never shows what a
-redaction hides; decoded text itself is not run through the redactions, which the rule's editor says. A header rule
+redaction hides; decoded text itself is not run through the redactions, which the rule's editor says. Pattern highlights can also
+apply to the decoded values (`RuleTarget.DECODED`, offered to highlights only: `Rule.appliesTo` is false for a
+redaction there, and for header rules), each value matched on its own, with right-click › Highlight on a selection in
+the pane (no other action is offered there). What they mark there is never decoded again: `ContentPanel` runs them
+without the `HitListener`, so no decoding is recursive. The template editor shows the pane under the part while such
+a rule is open, as for a rule that decodes. A header rule
 decodes the header's value; the URL bar only what it shows. Entries follow the screenshot (URL bar, request,
 response), each value once per rule. `render.Decoding` does the decoding, Burp-free (Burp's API has no smart decoding,
 only single decoders): byte-level steps (URL, Base64, Base64URL, HTML, hex, JWT, gzip, capped), and `auto`, which

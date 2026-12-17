@@ -242,6 +242,9 @@ final class ContentPanel extends JPanel {
         selectionListener = listener;
         requestPane.setSelectionListener(listener);
         responsePane.setSelectionListener(listener);
+        for (DecodedPane pane : List.of(decodedPane, requestDecodedPane, responseDecodedPane)) {
+            pane.setSelectionListener(listener);
+        }
     }
 
     void setSplitRatioListener(DoubleConsumer listener) {
@@ -512,9 +515,23 @@ final class ContentPanel extends JPanel {
             request ? entry.target() != RuleTarget.RESPONSE : entry.target() == RuleTarget.REQUEST;
         List<DecodedPane.Entry> underRequest = decoded.stream().filter(withRequest).toList();
         List<DecodedPane.Entry> underResponse = decoded.stream().filter(withRequest.negate()).toList();
-        renderDecoded(decodedPane, decodedShown && !decodedSplit ? decoded : List.of(), palette, mono, ui);
-        renderDecoded(requestDecodedPane, decodedShown && decodedSplit ? underRequest : List.of(), palette, mono, ui);
-        renderDecoded(responseDecodedPane, decodedShown && decodedSplit ? underResponse : List.of(), palette, mono, ui);
+        renderDecoded(decodedPane, decodedShown && !decodedSplit ? decoded : List.of(), settings, palette, mono, ui);
+        renderDecoded(
+            requestDecodedPane,
+            decodedShown && decodedSplit ? underRequest : List.of(),
+            settings,
+            palette,
+            mono,
+            ui
+        );
+        renderDecoded(
+            responseDecodedPane,
+            decodedShown && decodedSplit ? underResponse : List.of(),
+            settings,
+            palette,
+            mono,
+            ui
+        );
         footer.setVisible((only == null || footerWithPart) && !items.isEmpty());
         footer.setBackground(palette.background());
         // The items' own padding makes up the rest, so the text sits where it did before they could be highlighted.
@@ -563,16 +580,28 @@ final class ContentPanel extends JPanel {
         repaint();
     }
 
-    /** Shows {@code entries} in {@code pane}, which is hidden without any. */
-    private static void renderDecoded(
+    /** Shows {@code entries} in {@code pane}, which is hidden without any, with the highlights of the decoded values. */
+    private void renderDecoded(
         DecodedPane pane,
         List<DecodedPane.Entry> entries,
+        Settings settings,
         Palette palette,
         Font mono,
         Font ui
     ) {
         pane.setVisible(!entries.isEmpty());
-        pane.render(entries, palette, mono, ui);
+        // Without a listener for what the highlights mark: what they mark in a decoded value is never decoded again.
+        pane.render(entries, palette, mono, ui, text ->
+            RuleEngine.apply(
+                text,
+                settings.highlights
+                    .stream()
+                    .filter(rule -> rule.appliesTo(RuleTarget.DECODED))
+                    .toList(),
+                List.of(),
+                (rule, status) -> ruleStatuses.merge(rule, status, ContentPanel::combine)
+            )
+        );
     }
 
     private void renderPane(

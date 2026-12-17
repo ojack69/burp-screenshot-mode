@@ -618,10 +618,12 @@ public final class TemplatesTab extends JPanel {
             preview.setFooterWithPart(
                 rule != null && rule.type == it.unlocksecurity.burp.screenshotmode.model.RuleType.FOOTER
             );
-            // The same for the decoded values, while a rule that decodes is open.
+            // The same for the decoded values, while a rule that decodes them, or highlights in them, is open.
             preview.setDecodedWithPart(
                 rule instanceof it.unlocksecurity.burp.screenshotmode.model.HighlightRule highlight &&
-                    highlight.decodeMode != it.unlocksecurity.burp.screenshotmode.model.DecodeMode.OFF
+                    (highlight.decodeMode != it.unlocksecurity.burp.screenshotmode.model.DecodeMode.OFF ||
+                        (highlight.type == it.unlocksecurity.burp.screenshotmode.model.RuleType.PATTERN &&
+                            highlight.targets.contains(it.unlocksecurity.burp.screenshotmode.model.RuleTarget.DECODED)))
             );
         });
         form.tabs().addChangeListener(event ->
