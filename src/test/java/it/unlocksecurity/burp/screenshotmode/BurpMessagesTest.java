@@ -3,6 +3,7 @@ package it.unlocksecurity.burp.screenshotmode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,6 +64,47 @@ class BurpMessagesTest {
         assertTrue(largestCopy <= MessageText.MAX_BYTES, "copied " + largestCopy + " bytes at once");
         assertTrue(data.requestText().endsWith(" bytes]"), "says the request was cut");
         assertEquals(BurpMessages.key(URL, bytes(request)), data.key());
+    }
+
+    @Test
+    void leavesALargeResponseInBurpToShowOtherPartsOfIt() {
+        byte[] head = "HTTP/1.1 200 OK\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] response = body(MessageText.MAX_BYTES * 3, (byte) 'z');
+        System.arraycopy(head, 0, response, 0, head.length);
+        ByteArray bytes = bytes(response);
+        HttpResponse withBody = proxy(
+            HttpResponse.class,
+            (method, args) ->
+                switch (method) {
+                    case "toByteArray" -> bytes;
+                    case "bodyOffset" -> head.length;
+                    default -> null;
+                }
+        );
+
+        MessageData data = BurpMessages.toMessageData(responseOnly(withBody, service()), new SentTimes(), List::of);
+
+        assertNotNull(data.responseBytes(), "too long to show whole");
+        assertEquals(head.length, data.responseBytes().bodyOffset());
+        assertEquals(response.length - head.length, data.responseBytes().bodyLength());
+        largestCopy = 0;
+        String text = MessageText.fromBody(data.responseBytes(), MessageText.MAX_BYTES);
+        assertTrue(text.startsWith("… [skipped " + (head.length + MessageText.MAX_BYTES) + " bytes]\n\nzzz"));
+        assertTrue(largestCopy <= MessageText.MAX_BYTES, "copied " + largestCopy + " bytes at once");
+    }
+
+    @Test
+    void keepsNothingOfAMessageShownWhole() {
+        byte[] response = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+
+        MessageData data = BurpMessages.toMessageData(
+            responseOnly(bytes(response), service()),
+            new SentTimes(),
+            List::of
+        );
+
+        assertNull(data.responseBytes());
+        assertNull(data.requestBytes());
     }
 
     @Test
@@ -339,9 +381,13 @@ class BurpMessagesTest {
     }
 
     private static HttpRequestResponse responseOnly(ByteArray responseBytes, HttpService service) {
-        HttpResponse response = proxy(HttpResponse.class, (method, args) ->
-            method.equals("toByteArray") ? responseBytes : null
+        return responseOnly(
+            proxy(HttpResponse.class, (method, args) -> method.equals("toByteArray") ? responseBytes : null),
+            service
         );
+    }
+
+    private static HttpRequestResponse responseOnly(HttpResponse response, HttpService service) {
         return proxy(
             HttpRequestResponse.class,
             (method, args) ->

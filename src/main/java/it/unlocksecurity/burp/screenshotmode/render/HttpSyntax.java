@@ -53,7 +53,10 @@ public final class HttpSyntax {
         }
 
         int lineEnd = lineEnd(text, 0);
-        tokenizeStartLine(text, lineEnd, request, tokens);
+        // A message shown from further into its body starts with a note, not with its start line.
+        if (!MessageText.isSkipped(text)) {
+            tokenizeStartLine(text, lineEnd, request, tokens);
+        }
 
         String contentType = "";
         int position = lineEnd + 1;

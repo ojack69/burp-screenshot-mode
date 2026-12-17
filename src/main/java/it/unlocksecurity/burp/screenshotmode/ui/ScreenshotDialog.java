@@ -32,12 +32,13 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -77,7 +78,12 @@ final class ScreenshotDialog extends JDialog {
     private final Host host;
     private final TemplateStore store;
     private final SessionState state;
-    private final MessageData data;
+    /** The message as read from Burp, from its start. */
+    private final MessageData whole;
+    /** What the screenshot shows of it: {@link #whole}, or other parts of its body (see {@link #readParts}). */
+    private MessageData data;
+    /** Counts {@link #readParts} calls: only the latest read is shown. */
+    private int partReads;
     private final SettingsHistory history;
 
     private final ContentPanel content = new ContentPanel();
@@ -102,6 +108,7 @@ final class ScreenshotDialog extends JDialog {
     // message shows only its start.
     private final JLabel noTimestamp = Widgets.hint("No timestamp available");
     private final JLabel truncated = Widgets.hint("");
+    private final JButton otherPart = Widgets.button("Show another part…");
     private final Runnable templatesListener = this::reloadTemplates;
     private final KeyEventDispatcher copyShortcut = this::copyShortcut;
     private int selectedTab = SettingsForm.RULES;
@@ -116,6 +123,7 @@ final class ScreenshotDialog extends JDialog {
         this.host = host;
         this.store = store;
         this.state = state;
+        this.whole = data;
         this.data = data;
         history = new SettingsHistory(() -> state.settings);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -190,6 +198,14 @@ final class ScreenshotDialog extends JDialog {
         reloadTemplates();
         rebuildForm();
         render();
+        if (
+            state.bodyStarts
+                .values()
+                .stream()
+                .anyMatch(start -> start > 0)
+        ) {
+            readParts();
+        }
 
         setMinimumSize(minimumWindowSize());
         Rectangle saved = savedBounds();
@@ -354,10 +370,14 @@ final class ScreenshotDialog extends JDialog {
             right.add(warning);
         }
         right.add(failedRules);
-        for (JLabel note : new JLabel[] { truncated, noTimestamp }) {
-            note.setVisible(false);
-            right.add(note);
-        }
+        truncated.setVisible(false);
+        right.add(truncated);
+        otherPart.setToolTipText("Show the body of a long request or response from further in");
+        otherPart.setVisible(movableParts().size() > 0);
+        otherPart.addActionListener(event -> chooseParts());
+        right.add(otherPart);
+        noTimestamp.setVisible(false);
+        right.add(noTimestamp);
         JPanel bar = new JPanel(new PreviewBarLayout(left, right));
         bar.add(left);
         bar.add(right);
@@ -454,9 +474,9 @@ final class ScreenshotDialog extends JDialog {
                 renderTimer.restart();
             },
             host.editorFont().get(),
-            HeadersTab.InMessage.of(data)
+            HeadersTab.InMessage.of(whole)
         );
-        form.setMessageParts(data.requestText() != null, data.url() != null && !data.url().isEmpty());
+        form.setMessageParts(whole.requestText() != null, whole.url() != null && !whole.url().isEmpty());
         form.setUndo(() -> undo(false));
         form.tabs().setSelectedIndex(selectedTab);
         form.tabs().addChangeListener(event -> selectedTab = form.tabs().getSelectedIndex());
@@ -593,8 +613,9 @@ final class ScreenshotDialog extends JDialog {
         findBar.refresh();
         prettyFailed.setVisible(content.prettyFailed());
         noTimestamp.setVisible(settings.showTimestamp && data.requestTime() == null);
-        truncated.setText(truncationNote(content.truncated()));
-        truncated.setVisible(!content.truncated().isEmpty());
+        String note = BodyStartDialog.note(content.truncated(), state.bodyStarts);
+        truncated.setText(note);
+        truncated.setVisible(!note.isEmpty());
 
         // Like Caido, a new content width resets the request/response split.
         Integer maxWidth = settings.maxContentWidth();
@@ -838,26 +859,82 @@ final class ScreenshotDialog extends JDialog {
         chooser.setDialogTitle("Save Screenshot");
         chooser.setFileFilter(new FileNameExtensionFilter("PNG images", "png"));
         MessageView url = content.urlView();
+        // From the message's start: its start lines name the file.
         String name = ImageCapture.fileName(
-            data.requestText(),
+            whole.requestText(),
             url.copyText(0, url.text().length()),
-            data.responseText(),
-            ContentPanel.shownMessages(data, state.settings)
+            whole.responseText(),
+            ContentPanel.shownMessages(whole, state.settings)
         );
         chooser.setSelectedFile(ImageCapture.freeFile(chooser.getCurrentDirectory(), name));
         return Widgets.chooseSaveFile(this, chooser, "png");
     }
 
-    /** Says which parts were too long to show whole, such as "Response shortened to 300,000 characters". */
-    static String truncationNote(Set<RuleTarget> parts) {
-        String which =
-            parts.contains(RuleTarget.REQUEST) && parts.contains(RuleTarget.RESPONSE)
-                ? "Request and response"
-                : parts.contains(RuleTarget.REQUEST)
-                  ? "Request"
-                  : "Response";
-        return (
-            which + " shortened to " + NumberFormat.getIntegerInstance().format(MessageText.MAX_CHARS) + " characters"
+    /** The body length in bytes of each part too long to show whole, in the order the screenshot shows them. */
+    private Map<RuleTarget, Integer> movableParts() {
+        Map<RuleTarget, Integer> parts = new LinkedHashMap<>();
+        if (whole.requestBytes() != null && whole.requestBytes().bodyLength() > 0) {
+            parts.put(RuleTarget.REQUEST, whole.requestBytes().bodyLength());
+        }
+        if (whole.responseBytes() != null && whole.responseBytes().bodyLength() > 0) {
+            parts.put(RuleTarget.RESPONSE, whole.responseBytes().bodyLength());
+        }
+        return parts;
+    }
+
+    private void chooseParts() {
+        Map<RuleTarget, Integer> chosen = BodyStartDialog.ask(this, state.bodyStarts, movableParts());
+        if (chosen == null || chosen.equals(effectiveStarts())) {
+            return;
+        }
+        state.bodyStarts.clear();
+        chosen.forEach((part, start) -> {
+            if (start > 0) {
+                state.bodyStarts.put(part, start);
+            }
+        });
+        readParts();
+    }
+
+    private Map<RuleTarget, Integer> effectiveStarts() {
+        Map<RuleTarget, Integer> starts = new EnumMap<>(RuleTarget.class);
+        movableParts()
+            .keySet()
+            .forEach(part -> starts.put(part, state.bodyStarts.getOrDefault(part, 0)));
+        return starts;
+    }
+
+    /**
+     * Reads the parts {@link SessionState#bodyStarts} asks for out of Burp, off the Swing thread, then shows them. A
+     * read that finishes after another one, or after the window closed, is dropped.
+     */
+    private void readParts() {
+        int id = ++partReads;
+        Map<RuleTarget, Integer> starts = new EnumMap<>(RuleTarget.class);
+        starts.putAll(state.bodyStarts);
+        MessageData message = whole;
+        Widgets.inBackground(
+            () ->
+                message.withTexts(
+                    message.requestBytes() == null
+                        ? message.requestText()
+                        : MessageText.fromBody(message.requestBytes(), starts.getOrDefault(RuleTarget.REQUEST, 0)),
+                    message.responseBytes() == null
+                        ? message.responseText()
+                        : MessageText.fromBody(message.responseBytes(), starts.getOrDefault(RuleTarget.RESPONSE, 0))
+                ),
+            read -> {
+                if (id == partReads && isDisplayable()) {
+                    data = read;
+                    render();
+                }
+            },
+            error -> {
+                if (id == partReads && isDisplayable()) {
+                    host.logError().accept("Could not read the message from Burp: " + error);
+                    showStatus("Could not read that part of the message from Burp: " + error.getMessage(), true);
+                }
+            }
         );
     }
 

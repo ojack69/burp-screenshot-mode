@@ -97,6 +97,17 @@ class HttpSyntaxTest {
     }
 
     @Test
+    void aMessageShownFromFurtherInHasNoStartLine() {
+        String text = "… [skipped 1234 bytes]\n\n{\"a\": 1}";
+        for (boolean request : new boolean[] { true, false }) {
+            List<HttpSyntax.Token> tokens = HttpSyntax.tokenize(text, request);
+            int bodyStart = text.indexOf('{');
+            assertTrue(tokens.stream().allMatch(t -> t.from() >= bodyStart), "the note is plain text");
+            assertEquals(HttpSyntax.TokenType.KEY, tokens(text, request).get("\"a\""), "the rest is a body");
+        }
+    }
+
+    @Test
     void tokensStayInsideTheText() {
         String text = "GET / HTTP/1.1\nA: b\n\n<<<>>\"\n{";
         List<HttpSyntax.Token> tokens = HttpSyntax.tokenize(text, true);

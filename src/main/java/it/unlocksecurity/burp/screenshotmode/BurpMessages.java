@@ -7,6 +7,7 @@ import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
 import burp.api.montoya.proxy.ProxyHttpRequestResponse;
+import it.unlocksecurity.burp.screenshotmode.render.MessageBytes;
 import it.unlocksecurity.burp.screenshotmode.render.MessageData;
 import it.unlocksecurity.burp.screenshotmode.render.MessageText;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -85,14 +87,18 @@ final class BurpMessages {
             }
         }
 
+        String requestText = requestBytes == null ? null : text(requestBytes);
+        String responseText = responseBytes == null ? null : text(responseBytes);
         return new MessageData(
             key,
             url,
-            requestBytes == null ? null : text(requestBytes),
-            responseBytes == null ? null : text(responseBytes),
+            requestText,
+            responseText,
             responseBytes == null ? null : responseBytes.length(),
             roundtrip,
-            requestTime
+            requestTime,
+            MessageText.isTruncated(requestText) ? whole(requestBytes, () -> request.bodyOffset()) : null,
+            MessageText.isTruncated(responseText) ? whole(responseBytes, () -> response.bodyOffset()) : null
         );
     }
 
@@ -228,6 +234,36 @@ final class BurpMessages {
         byte[] head =
             length > MessageText.MAX_BYTES ? bytes.subArray(0, MessageText.MAX_BYTES).getBytes() : bytes.getBytes();
         return MessageText.fromBytes(head, length);
+    }
+
+    /**
+     * The message left in Burp, to show other parts of its body: Burp keeps it anyway, and only what is shown is
+     * copied out.
+     */
+    static MessageBytes whole(ByteArray bytes, IntSupplier bodyOffset) {
+        int offset;
+        try {
+            offset = bodyOffset.getAsInt();
+        } catch (RuntimeException e) {
+            offset = 0;
+        }
+        int body = offset;
+        return new MessageBytes() {
+            @Override
+            public int length() {
+                return bytes.length();
+            }
+
+            @Override
+            public int bodyOffset() {
+                return body;
+            }
+
+            @Override
+            public byte[] read(int from, int to) {
+                return bytes.subArray(from, to).getBytes();
+            }
+        };
     }
 
     /** The whole request counts, so an edited body is another message, but it is copied a chunk at a time. */

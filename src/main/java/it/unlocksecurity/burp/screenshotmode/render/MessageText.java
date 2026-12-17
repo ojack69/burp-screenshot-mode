@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 
 /** Turns raw HTTP message bytes into the text shown in the screenshot. */
@@ -22,7 +23,43 @@ public final class MessageText {
     /** The note {@link #fromBytes} and {@link #truncationNote} end a cut message with. */
     private static final Pattern TRUNCATED = Pattern.compile("\n… \\[truncated \\d+ (?:bytes|characters)]$");
 
+    /** The first line of a message shown from further into its body, as {@link #fromBody} writes it. */
+    private static final Pattern SKIPPED = Pattern.compile("^… \\[skipped \\d+ bytes]\n");
+
     private MessageText() {}
+
+    /**
+     * The text of a message too long to show whole, from {@code start} bytes into its body: a note saying how many
+     * bytes come before, as a start line without headers, so the rest is taken for a body, then at most
+     * {@link #MAX_CHARS} characters. Reads from {@code bytes}: call it off the Swing thread.
+     *
+     * @param start bytes into the body, 0 for the message from its start, headers included
+     */
+    public static String fromBody(MessageBytes bytes, int start) {
+        int length = bytes.length();
+        if (start <= 0 || bytes.bodyLength() == 0) {
+            return fromBytes(bytes.read(0, Math.min(length, MAX_BYTES)), length);
+        }
+        int from = bytes.bodyOffset() + Math.min(start, bytes.bodyLength() - 1);
+        byte[] slice = bytes.read(from, Math.min(length, from + MAX_BYTES));
+        // A UTF-8 character cut at the start would make the whole slice look like binary.
+        int skip = 0;
+        while (skip < Math.min(3, slice.length) && (slice[skip] & 0xC0) == 0x80) {
+            skip++;
+        }
+        byte[] shown = skip == 0 ? slice : Arrays.copyOfRange(slice, skip, slice.length);
+        return skippedNote(from + skip) + fromBytes(shown, length - from - skip);
+    }
+
+    /** The start line of a message shown from further into its body, and the blank line that ends its headers. */
+    static String skippedNote(long bytes) {
+        return "… [skipped " + bytes + " bytes]\n\n";
+    }
+
+    /** Whether {@code text} is a message shown from further into its body, by {@link #fromBody}. */
+    public static boolean isSkipped(String text) {
+        return text != null && SKIPPED.matcher(text.substring(0, Math.min(text.length(), 64))).find();
+    }
 
     public static String fromBytes(byte[] bytes) {
         return fromBytes(bytes, bytes.length);

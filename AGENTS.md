@@ -140,7 +140,14 @@ Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
   pane's view), so `TemplatesTab` asks for what shows of the scroll pane (`Widgets.viewportFill`): the page scrolls
   only when shorter than the panel's minimum height.
 - `BurpMessages` converts `HttpRequestResponse` into the Burp-free `render.MessageData` record, copying out of Burp
-  only the part of each message that can be shown. Its `key` (SHA-256 of URL + request bytes, read a chunk at a time)
+  only the part of each message that can be shown (`MessageText.MAX_CHARS`, 300,000 characters). A message cut
+  there keeps a Burp-free `render.MessageBytes` over Burp's bytes in `MessageData.requestBytes`/`responseBytes`, so
+  the screenshot window's "Show another part…" (`ui.BodyStartDialog`, next to the preview bar's "shortened" note) can
+  show its body from a chosen byte: `MessageText.fromBody` reads that part off the EDT and starts it with a
+  `… [skipped N bytes]` line and a blank line, standing for a start line without headers, so the header filter, the
+  header rules, `HttpSyntax` and the pretty printers all take the rest for a body (Pretty view formats it only when
+  its formatter accepts a part). The start of each part lives in `SessionState.bodyStarts`, never in templates or
+  undo; the window keeps the message as read (`whole`) for the Headers tab and the file name. Its `key` (SHA-256 of URL + request bytes, read a chunk at a time)
   identifies "the same message" across invocations. A message can have a response and no request: its `requestText`
   is `null`, its URL is the service alone (or empty), its key hashes the response (`responseKey`), and
   the window shows only its response (`ContentPanel.shownMessages`) without changing `Settings.messages`, so Revert,
