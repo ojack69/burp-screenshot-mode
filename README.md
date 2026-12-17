@@ -26,7 +26,7 @@ No external tools, no manual cropping and blurring.
   with a marker or a rectangle. Rules match headers or a regex, optionally only some of its capture groups, or the
   footer's time, size or round trip.
 - **Decode** what you highlight (URL, Base64, HTML, hex, JWT, gzip, or detected automatically) into a pane under the
-  messages, like Burp's Inspector.
+  messages or under each one, like Burp's Inspector, and highlight text in the decoded values too.
 - **Safe by default**: the built-in *Defaults* template redacts credentials, cookies, API keys, passwords, tokens and
   JWTs, even in the URL. Each rule shows how many times it matched, and Copy and Save ask first if a redaction fails.
 - **Hide noisy headers** from a catalog of about 150 common ones, one by one or a whole group at a time.
@@ -35,13 +35,13 @@ No external tools, no manual cropping and blurring.
 - **Report-ready size**: A4, Letter, fit to content or a custom width and height, at 1×, 2× or 3×, in a light or dark
   theme or your own colors, with Burp's editor font and text size or your own.
 - **Show only what matters**: the request, the response or both; the full URL, with or without its default port, the
-  path only or no URL bar; line numbers, timestamp and response time.
+  path only or no URL bar; line numbers, timestamp and response time, whose text you can edit.
 - **Templates** to reuse your settings: pick a default, share them as JSON, start from the built-in *Defaults* or
   *Empty*.
 - **Find** text in the request and response, as plain text or a regex.
 - **Undo and redo** every change.
 - **Copy** to the clipboard, or **save** a PNG with a name that says what it shows, such as
-  `POST-api-v1-users-42-200.png`, after drawing arrows on it if you like.
+  `POST-api-v1-users-42-200.png`, after drawing arrows on it, in three sizes, if you like.
 
 ## Screenshots
 
