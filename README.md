@@ -35,7 +35,8 @@ No external tools, no manual cropping and blurring.
 - **Report-ready size**: A4, Letter, fit to content or a custom width and height, at 1×, 2× or 3×, in a light or dark
   theme or your own colors, with Burp's editor font and text size or your own.
 - **Show only what matters**: the request, the response or both; the full URL, with or without its default port, the
-  path only or no URL bar; line numbers, timestamp and response time, whose text you can edit.
+  path only or no URL bar; line numbers, headers kept at the top while the body scrolls, timestamp and response time,
+  whose text you can edit.
 - **Huge messages** show 300,000 characters at a time: pick the byte of the body to start from.
 - **Templates** to reuse your settings: pick a default, share them as JSON, start from the built-in *Defaults* or
   *Empty*.

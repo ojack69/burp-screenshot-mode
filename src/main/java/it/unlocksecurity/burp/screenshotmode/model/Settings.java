@@ -73,6 +73,11 @@ public final class Settings {
     public boolean defaultPort = true;
     /** Numbers beside the lines of the messages. */
     public boolean lineNumbers = true;
+    /**
+     * Whether each message keeps its start line and headers at the top while its body scrolls, when they take at most
+     * half of it.
+     */
+    public boolean fixedHeaders = false;
     /** Syntax colors in the request body (JSON, HTML, XML, form data); off, it is all in the body text color. */
     public boolean requestBodyColors = true;
     /** Syntax colors in the response body; off, it is all in the body text color. */
@@ -162,6 +167,7 @@ public final class Settings {
                 (theme == ThemeMode.CUSTOM && (colorBase != other.colorBase || !colors.equals(other.colors))),
             url != other.url || (url == UrlMode.FULL && defaultPort != other.defaultPort),
             lineNumbers != other.lineNumbers,
+            fixedHeaders != other.fixedHeaders,
             view != other.view,
             requestBodyColors != other.requestBodyColors || responseBodyColors != other.responseBodyColors,
             showTimestamp != other.showTimestamp,
@@ -192,6 +198,7 @@ public final class Settings {
         url = other.url;
         defaultPort = other.defaultPort;
         lineNumbers = other.lineNumbers;
+        fixedHeaders = other.fixedHeaders;
         view = other.view;
         requestBodyColors = other.requestBodyColors;
         responseBodyColors = other.responseBodyColors;

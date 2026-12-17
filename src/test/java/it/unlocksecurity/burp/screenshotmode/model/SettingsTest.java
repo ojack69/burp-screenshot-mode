@@ -1,6 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -78,8 +79,12 @@ class SettingsTest {
         settings.responseBodyColors = false;
         assertEquals(12, settings.appearanceChanges(parent), "flat bodies");
 
+        int before = settings.appearanceChanges(parent);
+        settings.fixedHeaders = true;
+        assertEquals(1, settings.appearanceChanges(parent) - before, "fixed headers");
         settings.copyAppearance(parent);
         assertEquals(0, settings.appearanceChanges(parent));
+        assertFalse(settings.fixedHeaders);
         assertTrue(settings.responseBodyColors);
         assertEquals(1, settings.redactions.size(), "rules are not appearance");
         assertEquals(MessageMode.BOTH, settings.messages);

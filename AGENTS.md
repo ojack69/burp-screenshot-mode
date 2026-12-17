@@ -218,6 +218,13 @@ to the message's own). The texts live in `SessionState.footerTexts`, per message
 `Footer.withTexts` applies them only to items the settings show. Right-click on an item ›
 Highlight (`SelectionAction.HIGHLIGHT_FOOTER`) opens the rule already marking it, or adds one; the template editor's
 Rules tab shows the footer under the part while a footer rule is open (`TemplatePreview.setFooterWithPart`).
+With Appearance › Headers set to Fixed (`Settings.fixedHeaders`), each `MessagePane` keeps its start line, headers and
+the blank line after them at the top while the body scrolls, in the preview and the image alike: a `Pinned` copy of the
+top of the view (and of its line numbers) sits in the scroll pane's column header (and corner), and the
+`PinnedViewport`s never scroll the view or the numbers above those rows. Mouse events on the pinned rows go to the
+view at the same coordinates, so selecting and the right-click actions work there; the view's repaints
+(`MessageView.setRepaintListener`) repaint the copy. Headers taller than half the pane, or a message with no body,
+pin nothing. `MessagePane.overflow` counts the pinned rows, so Fit to content is unchanged.
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
 syntax colors, hidden when it has nothing to show (a response without a request has no path). Path only and the full URL without its
 default port (`Settings.defaultPort`, `ContentPanel.defaultPortRange`: `:443` on https, `:80` on http) are cut
@@ -318,7 +325,7 @@ migrates v2, v1 and unversioned v0 payloads; the same codec handles template imp
 `storage.BuiltInTemplates` at every start, so each release ships its own: edit the default hidden headers and rules
 there (in Defaults), never change the built-in ids, and update the file whenever `VERSION` changes
 (`BuiltInTemplatesTest` fails otherwise). Optional settings fields
-(`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `basedOn`,
+(`theme`, `colors`, `view`, `url`, `defaultPort`, `height`, `text`, `font`, `scale`, `messages`, `lineNumbers`, `fixedHeaders`, `basedOn`,
 `newHighlight`, `requestBodyColors`, `responseBodyColors`, `decoded`; a highlight's `decode`; one `bodyColors`
 before, read for both) default sensibly
 when missing; a `basedOn` this release doesn't ship reads as

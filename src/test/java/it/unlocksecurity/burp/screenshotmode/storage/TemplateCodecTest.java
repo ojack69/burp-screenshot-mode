@@ -422,6 +422,17 @@ class TemplateCodecTest {
     }
 
     @Test
+    void readsFixedHeadersAndScrollsThemWithout() {
+        assertFalse(decodeSettings(v3(V3_SETTINGS)).fixedHeaders, "saved before the setting existed");
+        Settings fixed = decodeSettings(
+            v3(V3_SETTINGS.replace("\"showResponseInfo\": true", "\"showResponseInfo\": true, \"fixedHeaders\": true"))
+        );
+        assertTrue(fixed.fixedHeaders);
+        String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", fixed)), "t1"));
+        assertTrue(decodeSettings(encoded).fixedHeaders, "round trip");
+    }
+
+    @Test
     void keepsBlockHighlights() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
         HighlightRule plain = HighlightRule.create("a", RuleTarget.REQUEST, MatchMode.STRING);

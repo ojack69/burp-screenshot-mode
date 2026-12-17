@@ -62,6 +62,8 @@ final class MessageView extends JTextPane {
     /** The find bar's matches: on screen only, never in a capture. */
     private final List<Object> foundTags = new ArrayList<>();
     private boolean foundHidden;
+    /** Told of every repaint: see {@link #setRepaintListener}. */
+    private Runnable repaintListener;
 
     /** What was last rendered, with the text the rules matched. */
     Decorated decorated() {
@@ -127,6 +129,20 @@ final class MessageView extends JTextPane {
             copy.append(text, position, to);
         }
         return copy.toString();
+    }
+
+    /** Told whenever part of the view is repainted, so that a copy of it painted elsewhere can follow. */
+    void setRepaintListener(Runnable listener) {
+        repaintListener = listener;
+    }
+
+    @Override
+    public void repaint(long time, int x, int y, int width, int height) {
+        super.repaint(time, x, y, width, height);
+        // Null while the text pane's constructor repaints, before this class's fields are set.
+        if (repaintListener != null) {
+            repaintListener.run();
+        }
     }
 
     @Override

@@ -145,4 +145,105 @@ class MessagePaneTest {
         view.select(replacement, replacement + 3);
         assertEquals(0, MessagePane.occurrence(view, "[RE", RuleTarget.REQUEST), "not in the text the rules see");
     }
+
+    /** A pane of the given size showing {@code text}, laid out, with its headers fixed. */
+    private static MessagePane fixed(String text, int width, int height) {
+        MessagePane pane = new MessagePane("Response", RuleTarget.RESPONSE);
+        pane.setSize(width, height);
+        pane.render(new Decorated(text, List.of()), HttpSyntax.tokenize(text, false), Palette.LIGHT, FONT, FONT);
+        RenderPreviewTest.layoutTree(pane);
+        RenderPreviewTest.layoutTree(pane);
+        pane.setFixedHeaders(true);
+        RenderPreviewTest.layoutTree(pane);
+        return pane;
+    }
+
+    private static JScrollPane scrollOf(MessagePane pane) {
+        for (Component child : pane.getComponents()) {
+            if (child instanceof JScrollPane scroll) {
+                return scroll;
+            }
+        }
+        throw new AssertionError("no scroll pane");
+    }
+
+    @Test
+    void keepsTheHeadersAtTheTopWhileTheBodyScrolls() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String text = "HTTP/1.1 200 OK\nServer: x\n\n" + "line\n".repeat(200);
+            MessagePane pane = fixed(text, 400, 300);
+            JScrollPane scroll = scrollOf(pane);
+
+            int pinned = pane.pinnedHeight();
+            try {
+                int body = (int) Math.floor(pane.view().modelToView2D(text.indexOf("line")).getY());
+                assertEquals(body, pinned, "the start line, the headers and the blank line");
+            } catch (javax.swing.text.BadLocationException e) {
+                throw new AssertionError(e);
+            }
+            assertTrue(scroll.getColumnHeader() != null && scroll.getColumnHeader().getView() != null);
+            assertEquals(pinned, scroll.getViewport().getViewPosition().y, "the viewport starts under them");
+            scroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
+            assertEquals(pinned, scroll.getViewport().getViewPosition().y, "and never shows them twice");
+            scroll.getViewport().setViewPosition(new java.awt.Point(0, pinned + 500));
+            assertEquals(pinned + 500, scroll.getViewport().getViewPosition().y, "the body scrolls");
+            assertTrue(
+                scroll.getCorner(JScrollPane.UPPER_LEFT_CORNER) != null,
+                "the line numbers of the pinned rows stay beside them"
+            );
+
+            pane.setLineNumbers(false);
+            assertNull(scroll.getCorner(JScrollPane.UPPER_LEFT_CORNER));
+            pane.setFixedHeaders(false);
+            assertEquals(0, pane.pinnedHeight());
+            assertNull(scroll.getColumnHeader().getView());
+            scroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
+            assertEquals(0, scroll.getViewport().getViewPosition().y, "scrolls to the top again");
+        });
+    }
+
+    @Test
+    void theLineNumbersStayBesideTheirRowsWhenTheBodyFits() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            MessagePane pane = fixed("HTTP/1.1 200 OK\nServer: x\n\n{\n}", 400, 300);
+            JScrollPane scroll = scrollOf(pane);
+            assertTrue(pane.pinnedHeight() > 0);
+            RenderPreviewTest.layoutTree(pane);
+            assertEquals(pane.pinnedHeight(), scroll.getViewport().getViewPosition().y);
+            assertEquals(pane.pinnedHeight(), scroll.getRowHeader().getViewPosition().y);
+        });
+    }
+
+    @Test
+    void headersTallerThanHalfThePaneScrollWithTheBody() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String text = "HTTP/1.1 200 OK\n" + "X-Header: value\n".repeat(30) + "\n" + "line\n".repeat(200);
+            assertEquals(0, fixed(text, 400, 300).pinnedHeight());
+        });
+    }
+
+    @Test
+    void pinsNothingWithoutABody() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(0, fixed("HTTP/1.1 204 No Content\nServer: x\n\n", 400, 300).pinnedHeight());
+            assertEquals(0, fixed("HTTP/1.1 204 No Content\nServer: x", 400, 300).pinnedHeight());
+        });
+    }
+
+    @Test
+    void fittingTheHeightCountsThePinnedRows() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String text = "HTTP/1.1 200 OK\nServer: x\n\n" + "line\n".repeat(200);
+            MessagePane pane = new MessagePane("Response", RuleTarget.RESPONSE);
+            pane.setSize(400, 300);
+            pane.render(new Decorated(text, List.of()), HttpSyntax.tokenize(text, false), Palette.LIGHT, FONT, FONT);
+            RenderPreviewTest.layoutTree(pane);
+            RenderPreviewTest.layoutTree(pane);
+            int overflow = pane.overflow();
+            pane.setFixedHeaders(true);
+            RenderPreviewTest.layoutTree(pane);
+            assertTrue(pane.pinnedHeight() > 0);
+            assertEquals(overflow, pane.overflow(), "the same height shows the whole message");
+        });
+    }
 }

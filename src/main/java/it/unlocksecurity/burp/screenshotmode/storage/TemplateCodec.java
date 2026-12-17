@@ -253,6 +253,7 @@ public final class TemplateCodec {
             object.addProperty("defaultPort", settings.defaultPort);
         }
         object.addProperty("lineNumbers", settings.lineNumbers);
+        object.addProperty("fixedHeaders", settings.fixedHeaders);
         object.addProperty("requestBodyColors", settings.requestBodyColors);
         object.addProperty("responseBodyColors", settings.responseBodyColors);
         return object;
@@ -416,6 +417,7 @@ public final class TemplateCodec {
         settings.fontFamily =
             font != null && isString(font) && !font.getAsString().isBlank() ? font.getAsString().strip() : null;
         settings.lineNumbers = optionalBoolean(object, "lineNumbers", true);
+        settings.fixedHeaders = optionalBoolean(object, "fixedHeaders", false);
         // One setting for both bodies before they had one each.
         boolean bodyColors = optionalBoolean(object, "bodyColors", true);
         settings.requestBodyColors = optionalBoolean(object, "requestBodyColors", bodyColors);

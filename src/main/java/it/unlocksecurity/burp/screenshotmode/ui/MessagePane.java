@@ -12,8 +12,15 @@ import it.unlocksecurity.burp.screenshotmode.render.RuleEngine;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
@@ -26,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 
@@ -80,6 +88,10 @@ final class MessagePane extends JPanel {
     private final MessageView view = new MessageView();
     private final LineNumberGutter gutter = new LineNumberGutter(view);
     private final JScrollPane scroll = new ChainedScrollPane(view);
+    /** The start line and headers, kept at the top while the body scrolls, and their line numbers. */
+    private final Pinned pinnedText = new Pinned(view);
+    private final Pinned pinnedNumbers = new Pinned(gutter);
+    private boolean fixedHeaders;
     /** Instead of the text when there is no message at all, such as a request that got no response. */
     private final JLabel missing = new JLabel();
     private final JPanel missingPanel = new JPanel(new BorderLayout());
@@ -103,6 +115,22 @@ final class MessagePane extends JPanel {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
         missingPanel.add(missing, BorderLayout.NORTH);
+
+        // What the view repaints, such as the selection or the find bar's matches, shows where it is pinned too.
+        view.setRepaintListener(() -> {
+            pinnedText.repaint();
+            pinnedNumbers.repaint();
+        });
+        // The rows wrap again at another width, and the pinned part may no longer fit in half of another height.
+        ComponentAdapter resized = new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updatePinned();
+            }
+        };
+        view.addComponentListener(resized);
+        scroll.addComponentListener(resized);
+        pinnedText.forwardMouse(this);
 
         view.addMouseListener(
             new MouseAdapter() {
@@ -141,9 +169,69 @@ final class MessagePane extends JPanel {
         show(scroll);
         scroll.setBackground(palette.background());
         scroll.getViewport().setBackground(palette.background());
+        // Held under pinned rows, the line numbers can end above the bottom of their viewport.
+        if (scroll.getRowHeader() != null) {
+            scroll.getRowHeader().setBackground(palette.background());
+        }
         styleScrollBar(scroll.getVerticalScrollBar(), palette);
         view.render(decorated, tokens, palette, mono);
         gutter.setPalette(palette);
+        updatePinned();
+    }
+
+    /**
+     * Keeps the start line and headers at the top of the pane while the body scrolls under them, as long as they take
+     * at most half of it: taller, they scroll with the body, so the body always has room.
+     */
+    void setFixedHeaders(boolean fixed) {
+        fixedHeaders = fixed;
+        updatePinned();
+    }
+
+    /** How high the part kept at the top is: 0 when nothing is. */
+    int pinnedHeight() {
+        return pinnedText.height;
+    }
+
+    private void updatePinned() {
+        int height = fixedHeaders ? headersHeight() : 0;
+        if (height > scroll.getHeight() / 2) {
+            height = 0;
+        }
+        boolean numbers = scroll.getRowHeader() != null && scroll.getRowHeader().getView() == gutter;
+        JComponent corner = height > 0 && numbers ? pinnedNumbers : null;
+        if (height == pinnedText.height && scroll.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER) == corner) {
+            return;
+        }
+        pinnedText.height = height;
+        pinnedNumbers.height = height;
+        scroll.setColumnHeaderView(height > 0 ? pinnedText : null);
+        scroll.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, corner);
+        // The line numbers too: when the body fits, the viewport's layout would put them back at the top.
+        for (JViewport port : new JViewport[] { scroll.getViewport(), scroll.getRowHeader() }) {
+            if (port instanceof PinnedViewport viewport) {
+                viewport.top = height;
+                viewport.setViewPosition(viewport.getViewPosition());
+            }
+        }
+        scroll.revalidate();
+        scroll.repaint();
+    }
+
+    /** Where the body starts in the view: the height of the start line, the headers and the blank line after them. */
+    private int headersHeight() {
+        String text = view.text();
+        int blank = text.indexOf("\n\n");
+        // Nothing to keep above a message without headers, or with no body to scroll under them.
+        if (blank < 0 || blank + 2 >= text.length() || view.getWidth() <= 0) {
+            return 0;
+        }
+        try {
+            java.awt.geom.Rectangle2D body = view.modelToView2D(blank + 2);
+            return body == null ? 0 : (int) Math.floor(body.getY());
+        } catch (javax.swing.text.BadLocationException e) {
+            return 0;
+        }
     }
 
     /** Says there is no message, in muted text, so an empty pane isn't taken for an empty message. */
@@ -233,6 +321,7 @@ final class MessagePane extends JPanel {
             scroll.setRowHeaderView(shown ? gutter : null);
             // Without numbers, the text lines up with the title above it.
             view.setBorder(BorderFactory.createEmptyBorder(6, shown ? 10 : TITLE_INSET, 6, 10));
+            updatePinned();
         }
     }
 
@@ -261,7 +350,100 @@ final class MessagePane extends JPanel {
         if (missingPanel.getParent() == this) {
             return missingPanel.getPreferredSize().height - missingPanel.getHeight();
         }
-        return view.getPreferredSize().height - scroll.getViewport().getExtentSize().height;
+        // The pinned rows show above the viewport, which never shows them again.
+        return view.getPreferredSize().height - pinnedText.height - scroll.getViewport().getExtentSize().height;
+    }
+
+    /**
+     * The top of a view, painted where the scroll pane keeps it fixed: the view itself scrolls under it, and its
+     * viewport never shows those rows again ({@link PinnedViewport}).
+     */
+    private static final class Pinned extends JComponent {
+
+        private final JComponent source;
+        int height;
+
+        Pinned(JComponent source) {
+            this.source = source;
+            setOpaque(true);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(source.getPreferredSize().width, height);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.clipRect(0, 0, getWidth(), height);
+            source.paint(g);
+            g.dispose();
+        }
+
+        /**
+         * Selecting and right-clicking work as on the view: the rows are where they are in the view, so the
+         * coordinates need no change. The menu opens here, not on the view, which has scrolled away.
+         */
+        void forwardMouse(MessagePane pane) {
+            setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
+            MouseAdapter forward = new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    send(e);
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    send(e);
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    send(e);
+                }
+
+                @Override
+                public void mouseDragged(MouseEvent e) {
+                    send(e);
+                }
+
+                private void send(MouseEvent e) {
+                    if (e.isPopupTrigger()) {
+                        pane.maybeShowMenu(e);
+                        return;
+                    }
+                    source.dispatchEvent(
+                        new MouseEvent(
+                            source,
+                            e.getID(),
+                            e.getWhen(),
+                            e.getModifiersEx(),
+                            e.getX(),
+                            e.getY(),
+                            e.getXOnScreen(),
+                            e.getYOnScreen(),
+                            e.getClickCount(),
+                            false,
+                            e.getButton()
+                        )
+                    );
+                }
+            };
+            addMouseListener(forward);
+            addMouseMotionListener(forward);
+        }
+    }
+
+    /** A viewport that never scrolls above {@link #top}: those rows show pinned above it. */
+    private static final class PinnedViewport extends JViewport {
+
+        int top;
+
+        @Override
+        public void setViewPosition(Point position) {
+            super.setViewPosition(position.y >= top ? position : new Point(position.x, top));
+        }
     }
 
     /**
@@ -273,6 +455,11 @@ final class MessagePane extends JPanel {
 
         ChainedScrollPane(Component view) {
             super(view);
+        }
+
+        @Override
+        protected JViewport createViewport() {
+            return new PinnedViewport();
         }
 
         @Override
@@ -357,7 +544,8 @@ final class MessagePane extends JPanel {
             menu.add(even);
         }
         if (menu.getComponentCount() > 0) {
-            menu.show(view, e.getX(), e.getY());
+            // Where the pointer is: over the view, or over its pinned rows.
+            menu.show(e.getComponent(), e.getX(), e.getY());
         }
     }
 

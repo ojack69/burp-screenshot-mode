@@ -749,6 +749,7 @@ final class ContentPanel extends JPanel {
             }
         });
         pane.setLineNumbers(settings.lineNumbers);
+        pane.setFixedHeaders(settings.fixedHeaders);
         if (raw == null) {
             pane.renderMissing("No " + target.label().toLowerCase(Locale.ROOT), palette, ui);
         } else {

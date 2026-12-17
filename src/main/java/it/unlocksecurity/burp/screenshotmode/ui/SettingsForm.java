@@ -910,6 +910,25 @@ final class SettingsForm extends JPanel {
         );
         addRow(grid, row++, "Line numbers", lineNumbers, null, false);
 
+        SegmentedControl<Boolean> fixedHeaders = new SegmentedControl<>(
+            new Boolean[] { false, true },
+            settings.fixedHeaders,
+            fixed -> fixed ? "Fixed" : "Scroll",
+            value -> {
+                settings.fixedHeaders = value;
+                onChange.run();
+            }
+        );
+        addRow(
+            grid,
+            row++,
+            "Headers",
+            fixedHeaders,
+            "Fixed keeps the start line and headers at the top of a message while its body scrolls, when they take at " +
+                "most half of it",
+            false
+        );
+
         SegmentedControl<ViewMode> view = Widgets.segmented(ViewMode.values(), settings.view, value -> {
             settings.view = value;
             onChange.run();
