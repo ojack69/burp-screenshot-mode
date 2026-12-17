@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.Predicate;
@@ -61,6 +62,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
@@ -84,6 +86,11 @@ final class ContentPanel extends JPanel {
     private final FooterLabel sizeLabel = new FooterLabel(FooterItem.SIZE);
     private final JLabel separatorLabel = new JLabel("|");
     private final FooterLabel roundTripLabel = new FooterLabel(FooterItem.ROUND_TRIP);
+    /**
+     * Receives the text typed over an item of the footer, or {@code null} to show the message's own again; {@code
+     * null} when the footer can't be edited.
+     */
+    private BiConsumer<FooterItem, String> footerEditor;
     /** Whether the footer shows under the only part shown, for the footer rules. */
     private boolean footerWithPart;
     /** The decoded values of the whole screenshot, under the messages: the Stacked layout. */
@@ -178,6 +185,13 @@ final class ContentPanel extends JPanel {
                     public void mouseReleased(MouseEvent e) {
                         showFooterMenu(e, label);
                     }
+
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        if (footerEditor != null && e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                            editFooter(label.item);
+                        }
+                    }
                 }
             );
         }
@@ -235,7 +249,88 @@ final class ContentPanel extends JPanel {
             selectionListener.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT_FOOTER, label.item.id(), null, 0)
         );
         menu.add(highlight);
+        if (footerEditor != null) {
+            javax.swing.JMenuItem edit = new javax.swing.JMenuItem("Edit text");
+            edit.addActionListener(event -> editFooter(label.item));
+            menu.add(edit);
+        }
         menu.show(label, e.getX(), e.getY());
+    }
+
+    /** Lets the items of the footer be edited in place, on a double-click or from their right-click menu. */
+    void setFooterEditor(BiConsumer<FooterItem, String> editor) {
+        footerEditor = editor;
+    }
+
+    /**
+     * Puts a text field in place of the item: Enter or leaving the field keeps the text, Escape cancels, and an empty
+     * text shows the message's own again.
+     *
+     * @return the field, for tests
+     */
+    JTextField editFooter(FooterItem item) {
+        FooterLabel label = footerLabel(item);
+        java.awt.Container parent = label.getParent();
+        if (footerEditor == null || parent == null || !label.isVisible()) {
+            return null;
+        }
+        Object constraints = parent.getLayout() instanceof BorderLayout border ? border.getConstraints(label) : null;
+        int index = java.util.Arrays.asList(parent.getComponents()).indexOf(label);
+        JTextField field = new JTextField(label.getText()) {
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                // As wide as the text, so it stays where the item was, with room to type when it is short.
+                java.awt.Dimension size = super.getPreferredSize();
+                size.width = Math.max(size.width, getFontMetrics(getFont()).charWidth('0') * 12);
+                return size;
+            }
+        };
+        field.setFont(label.getFont());
+        field.getAccessibleContext().setAccessibleName(item.label());
+        boolean[] done = { false };
+        java.util.function.Consumer<Boolean> finish = keep -> {
+            if (done[0]) {
+                return;
+            }
+            done[0] = true;
+            parent.remove(field);
+            parent.add(label, constraints, index);
+            parent.revalidate();
+            parent.repaint();
+            if (keep) {
+                String text = field.getText().strip();
+                footerEditor.accept(item, text.isEmpty() ? null : text);
+            }
+        };
+        field.addActionListener(event -> finish.accept(true));
+        field
+            .getInputMap(JComponent.WHEN_FOCUSED)
+            .put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), "cancel-edit");
+        field.getActionMap().put(
+            "cancel-edit",
+            new javax.swing.AbstractAction() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent event) {
+                    finish.accept(false);
+                }
+            }
+        );
+        field.addFocusListener(
+            new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusLost(java.awt.event.FocusEvent event) {
+                    finish.accept(true);
+                }
+            }
+        );
+        Widgets.onTextChange(field, text -> field.revalidate());
+        parent.remove(label);
+        parent.add(field, constraints, index);
+        parent.revalidate();
+        parent.repaint();
+        field.selectAll();
+        field.requestFocusInWindow();
+        return field;
     }
 
     void setSelectionListener(MessagePane.SelectionListener listener) {
@@ -373,6 +468,17 @@ final class ContentPanel extends JPanel {
      */
     record Footer(String time, String size, String roundTrip) {
         static final Footer NONE = new Footer(null, null, null);
+
+        /** This footer with the texts typed over its items; an item not shown stays hidden. */
+        Footer withTexts(Map<FooterItem, String> texts) {
+            java.util.function.Function<FooterItem, String> shown = item ->
+                text(item) == null ? null : texts.getOrDefault(item, text(item));
+            return new Footer(
+                shown.apply(FooterItem.TIME),
+                shown.apply(FooterItem.SIZE),
+                shown.apply(FooterItem.ROUND_TRIP)
+            );
+        }
 
         /** The items {@code settings} show of what {@code data} knows. */
         static Footer of(MessageData data, Settings settings) {

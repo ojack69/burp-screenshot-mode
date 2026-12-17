@@ -204,7 +204,11 @@ or Base64 are left alone. In a chain of steps, a URL or HTML step with nothing t
 Footer rules (`RuleType.FOOTER`, highlights only) mark items of the footer by kind (`model.FooterItem`: time, size,
 round trip), whatever their value, so they work in a template; `Rule.appliesTo(RuleTarget)` is false for them and the
 engine never sees them. `ContentPanel` shows each item as a `FooterLabel`, which paints the rules naming it as
-`MessageView` does, and counts the items each rule marks as its status. Right-click on an item ›
+`MessageView` does, and counts the items each rule marks as its status. The screenshot window lets the
+text of a shown item be edited in place (`ContentPanel.setFooterEditor`, `editFooter`: a text field swapped in for the
+label on a double-click or right-click › Edit text; Enter or leaving it keeps the text, Esc cancels, empty goes back
+to the message's own). The texts live in `SessionState.footerTexts`, per message, never in templates or undo, and
+`Footer.withTexts` applies them only to items the settings show. Right-click on an item ›
 Highlight (`SelectionAction.HIGHLIGHT_FOOTER`) opens the rule already marking it, or adds one; the template editor's
 Rules tab shows the footer under the part while a footer rule is open (`TemplatePreview.setFooterWithPart`).
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no

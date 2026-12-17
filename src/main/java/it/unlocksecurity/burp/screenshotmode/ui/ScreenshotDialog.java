@@ -158,6 +158,14 @@ final class ScreenshotDialog extends JDialog {
         );
         content.setSplitRatio(state.splitRatio);
         content.setSplitRatioListener(ratio -> state.splitRatio = ratio);
+        content.setFooterEditor((item, text) -> {
+            if (text == null) {
+                state.footerTexts.remove(item);
+            } else {
+                state.footerTexts.put(item, text);
+            }
+            render();
+        });
         content.setErrorListener(host.logError());
         preview.setWidthDragListener((width, done) -> {
             state.settings.widthMode = WidthMode.PIXEL;
@@ -575,7 +583,7 @@ final class ScreenshotDialog extends JDialog {
                 palette,
                 host.editorFont().get(),
                 host.displayFont().get(),
-                ContentPanel.Footer.of(data, settings)
+                ContentPanel.Footer.of(data, settings).withTexts(state.footerTexts)
             );
         } catch (RuntimeException | StackOverflowError e) {
             // Runs on the Swing thread: report it in the extension's error log rather than Burp's.

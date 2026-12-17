@@ -768,6 +768,49 @@ class ContentPanelTest {
         assertTrue(content[0].footer().isVisible());
     }
 
+    @Test
+    void showsTheTextsTypedOverTheFooterOnlyWhereItHasItems() {
+        ContentPanel.Footer footer = new ContentPanel.Footer(null, "10 bytes", "5ms");
+        ContentPanel.Footer typed = footer.withTexts(
+            java.util.Map.of(FooterItem.TIME, "yesterday", FooterItem.ROUND_TRIP, "about 5ms")
+        );
+        assertEquals(new ContentPanel.Footer(null, "10 bytes", "about 5ms"), typed, "a hidden item stays hidden");
+    }
+
+    @Test
+    void editsAnItemOfTheFooterInPlace() throws Throwable {
+        Settings settings = new Settings();
+        MessageData data = new MessageData("key", "https://x/", "GET / HTTP/1.1\n", "HTTP/1.1 200 OK\n", 10, 5L, null);
+        java.util.List<String> typed = new java.util.ArrayList<>();
+        onEdt(() -> {
+            ContentPanel content = new ContentPanel();
+            content.render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+            assertEquals(null, content.editFooter(FooterItem.SIZE), "not editable without an editor");
+
+            content.setFooterEditor((item, text) -> typed.add(item.id() + "=" + text));
+            FooterLabel size = content.footerLabel(FooterItem.SIZE);
+            java.awt.Container parent = size.getParent();
+            javax.swing.JTextField field = content.editFooter(FooterItem.SIZE);
+            assertEquals("10 bytes", field.getText());
+            assertSame(parent, field.getParent(), "in place of the item");
+            assertEquals(null, size.getParent());
+            field.setText("  about 10 bytes ");
+            field.postActionEvent();
+            assertSame(parent, size.getParent(), "the item is back");
+            assertEquals(null, field.getParent());
+
+            javax.swing.JTextField again = content.editFooter(FooterItem.SIZE);
+            again.setText("");
+            again.postActionEvent();
+
+            javax.swing.JTextField cancelled = content.editFooter(FooterItem.SIZE);
+            cancelled.setText("never kept");
+            cancelled.getActionMap().get("cancel-edit").actionPerformed(null);
+            assertSame(parent, size.getParent());
+        });
+        assertEquals(List.of("size=about 10 bytes", "size=null"), typed, "trimmed; empty shows the message's own");
+    }
+
     private static void onEdt(Runnable test) throws Throwable {
         try {
             SwingUtilities.invokeAndWait(test);

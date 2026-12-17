@@ -46,6 +46,9 @@ Our priorities are:
 - The right-click actions in the preview (highlight or redact the selected text) need a mouse. The same rules can
   be added from the *Rules* tab with **+**, and the header actions from the *Headers* tab.
 - Arrows are drawn on the image with the mouse only; copying or saving the image doesn't need one.
+- The text of a footer item (time, size, round trip) is edited with the mouse only: a double-click on the item, or
+  *Edit text* in its right-click menu. Typing then works as in any text field: **Enter** keeps the text and **Esc**
+  cancels. An item the message doesn't have can't be added.
 - The share of the room between the request and the response is set with the mouse only: by dragging the divider
   between them, or with *Split evenly* (a double-click on the divider, or the right-click menu of the messages).
 - The contrast of highlights, and of the colors of a custom theme, depends on the colors you pick; the extension
