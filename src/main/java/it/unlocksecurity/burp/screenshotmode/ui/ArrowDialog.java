@@ -34,6 +34,7 @@ final class ArrowDialog extends JDialog {
     /**
      * @param action the main button's text, such as "Copy image"
      * @param color  the color new arrows start with
+     * @param size   the size new arrows start with
      */
     private ArrowDialog(
         Window owner,
@@ -41,7 +42,8 @@ final class ArrowDialog extends JDialog {
         int scale,
         List<ArrowCanvas.Arrow> arrows,
         String action,
-        String color
+        String color,
+        ArrowCanvas.Size size
     ) {
         super(owner, action.replace("…", ""), ModalityType.DOCUMENT_MODAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -51,6 +53,7 @@ final class ArrowDialog extends JDialog {
             scale,
             arrows,
             RuleEngine.parseColor(color, Color.RED),
+            size,
             new Dimension(
                 Math.max(200, room.width - Widgets.scaled(160)),
                 Math.max(150, room.height - Widgets.scaled(260))
@@ -63,6 +66,14 @@ final class ArrowDialog extends JDialog {
         colors.getAccessibleContext().setAccessibleName("Arrow color");
         JLabel colorLabel = new JLabel("Color");
         colorLabel.setLabelFor(colors);
+        SegmentedControl<ArrowCanvas.Size> sizes = Widgets.segmented(
+            ArrowCanvas.Size.values(),
+            size,
+            canvas::setArrowSize
+        );
+        sizes.getAccessibleContext().setAccessibleName("Arrow size");
+        JLabel sizeLabel = new JLabel("Size");
+        sizeLabel.setLabelFor(sizes);
         JButton undo = Widgets.button("Undo");
         undo.addActionListener(event -> canvas.undo());
         JButton clear = Widgets.button("Clear");
@@ -74,7 +85,15 @@ final class ArrowDialog extends JDialog {
         canvas.setChangeListener(update);
         update.run();
 
-        JPanel tools = Widgets.row(Widgets.hint("Drag on the image to draw an arrow"), colorLabel, colors, undo, clear);
+        JPanel tools = Widgets.row(
+            Widgets.hint("Drag on the image to draw an arrow"),
+            colorLabel,
+            colors,
+            sizeLabel,
+            sizes,
+            undo,
+            clear
+        );
         tools.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         // The image in the middle of whatever room is left, on the preview's backdrop.
@@ -128,7 +147,8 @@ final class ArrowDialog extends JDialog {
         String action
     ) {
         String color = arrows.isEmpty() ? DEFAULT_COLOR : RuleEngine.toHex(arrows.getLast().color());
-        ArrowDialog dialog = new ArrowDialog(owner, image, scale, arrows, action, color);
+        ArrowCanvas.Size size = arrows.isEmpty() ? ArrowCanvas.Size.MEDIUM : arrows.getLast().size();
+        ArrowDialog dialog = new ArrowDialog(owner, image, scale, arrows, action, color, size);
         dialog.setVisible(true);
         return dialog.result;
     }
