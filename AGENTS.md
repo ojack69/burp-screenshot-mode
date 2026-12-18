@@ -226,7 +226,9 @@ the blank line after them at the top while the body scrolls, in the preview and 
 top of the view (and of its line numbers) sits in the scroll pane's column header (and corner), and the
 `PinnedViewport`s never scroll the view or the numbers above those rows. Mouse events on the pinned rows go to the
 view at the same coordinates, so selecting and the right-click actions work there; the view's repaints
-(`MessageView.setRepaintListener`) repaint the copy. Headers taller than half the pane, or a message with no body,
+(`MessageView.setRepaintListener`) repaint the copy. While the body has scrolled away from its start
+(`MessagePane.bodyScrolled`), the pinned blank line after the headers shows an ellipsis (`MessagePane.SKIPPED`, in
+the muted color), in the preview and the image alike, so lines out of sight aren't taken for the whole body. Headers taller than half the pane, or a message with no body,
 pin nothing. `MessagePane.overflow` counts the pinned rows, so Fit to content is unchanged.
 The URL bar is a `MessageView` too: `RuleEngine.apply` with the rules that apply to the `URL`, no header filter and no
 syntax colors, hidden when it has nothing to show (a response without a request has no path). Path only and the full URL without its

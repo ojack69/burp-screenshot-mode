@@ -92,6 +92,8 @@ final class MessagePane extends JPanel {
     private final Pinned pinnedText = new Pinned(view);
     private final Pinned pinnedNumbers = new Pinned(gutter);
     private boolean fixedHeaders;
+    /** The color of the ellipsis that says the body has scrolled under the pinned headers. */
+    private Color mutedColor = Color.GRAY;
     /** Instead of the text when there is no message at all, such as a request that got no response. */
     private final JLabel missing = new JLabel();
     private final JPanel missingPanel = new JPanel(new BorderLayout());
@@ -131,6 +133,9 @@ final class MessagePane extends JPanel {
         view.addComponentListener(resized);
         scroll.addComponentListener(resized);
         pinnedText.forwardMouse(this);
+        pinnedText.overlay = this::paintSkipped;
+        // The ellipsis comes and goes as the body leaves its start or comes back to it.
+        scroll.getViewport().addChangeListener(event -> pinnedText.repaint());
 
         view.addMouseListener(
             new MouseAdapter() {
@@ -176,6 +181,7 @@ final class MessagePane extends JPanel {
         styleScrollBar(scroll.getVerticalScrollBar(), palette);
         view.render(decorated, tokens, palette, mono);
         gutter.setPalette(palette);
+        mutedColor = palette.muted();
         updatePinned();
     }
 
@@ -233,6 +239,46 @@ final class MessagePane extends JPanel {
             return 0;
         }
     }
+
+    /** Whether the body has scrolled under the pinned headers, so its start is out of sight. */
+    boolean bodyScrolled() {
+        return (
+            pinnedText.height > 0 &&
+            scroll.getViewport() instanceof PinnedViewport viewport &&
+            viewport.getViewPosition().y > viewport.top
+        );
+    }
+
+    /**
+     * Writes an ellipsis on the blank line between the pinned headers and the body while the body has scrolled under
+     * them, so neither the preview nor the image passes the lines out of sight for the whole body.
+     */
+    private void paintSkipped(Graphics2D g) {
+        if (!bodyScrolled()) {
+            return;
+        }
+        int blank = view.text().indexOf("\n\n");
+        try {
+            java.awt.geom.Rectangle2D row = view.modelToView2D(blank + 1);
+            if (row == null) {
+                return;
+            }
+            java.awt.FontMetrics metrics = view.getFontMetrics(view.getFont());
+            g.setRenderingHint(
+                java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON
+            );
+            g.setFont(view.getFont());
+            g.setColor(mutedColor);
+            float baseline = (float) (row.getY() + (row.getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
+            g.drawString(SKIPPED, (float) row.getX(), baseline);
+        } catch (javax.swing.text.BadLocationException e) {
+            // Nothing to mark.
+        }
+    }
+
+    /** What the blank line after the pinned headers shows while the body has scrolled under them. */
+    static final String SKIPPED = "\u2026";
 
     /** Says there is no message, in muted text, so an empty pane isn't taken for an empty message. */
     void renderMissing(String text, Palette palette, Font ui) {
@@ -362,6 +408,8 @@ final class MessagePane extends JPanel {
 
         private final JComponent source;
         int height;
+        /** Painted over the copy, within the pinned rows. */
+        java.util.function.Consumer<Graphics2D> overlay = g -> {};
 
         Pinned(JComponent source) {
             this.source = source;
@@ -378,6 +426,7 @@ final class MessagePane extends JPanel {
             Graphics2D g = (Graphics2D) graphics.create();
             g.clipRect(0, 0, getWidth(), height);
             source.paint(g);
+            overlay.accept(g);
             g.dispose();
         }
 

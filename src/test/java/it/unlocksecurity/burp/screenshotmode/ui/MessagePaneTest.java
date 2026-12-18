@@ -1,6 +1,7 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,7 @@ import java.awt.Font;
 import java.awt.event.MouseWheelEvent;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -200,6 +202,54 @@ class MessagePaneTest {
             scroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
             assertEquals(0, scroll.getViewport().getViewPosition().y, "scrolls to the top again");
         });
+    }
+
+    @Test
+    void marksTheBlankLineUnderThePinnedHeadersWhileTheBodyIsScrolled() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String text = "HTTP/1.1 200 OK\nServer: x\n\n" + "line\n".repeat(200);
+            MessagePane pane = fixed(text, 400, 300);
+            JScrollPane scroll = scrollOf(pane);
+            JComponent pinned = (JComponent) scroll.getColumnHeader().getView();
+            java.awt.Rectangle blankRow;
+            try {
+                blankRow = pane
+                    .view()
+                    .modelToView2D(text.indexOf("\n\n") + 1)
+                    .getBounds();
+            } catch (javax.swing.text.BadLocationException e) {
+                throw new AssertionError(e);
+            }
+            assertFalse(pane.bodyScrolled(), "at the start of the body");
+            assertFalse(inked(pinned, blankRow), "the blank line stays blank");
+
+            scroll.getViewport().setViewPosition(new java.awt.Point(0, pane.pinnedHeight() + 100));
+            assertTrue(pane.bodyScrolled());
+            assertTrue(inked(pinned, blankRow), "an ellipsis says lines are out of sight");
+        });
+    }
+
+    /** Whether anything but the background is painted on {@code row} of {@code component}. */
+    private static boolean inked(JComponent component, java.awt.Rectangle row) {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(
+            component.getWidth(),
+            component.getHeight(),
+            java.awt.image.BufferedImage.TYPE_INT_RGB
+        );
+        java.awt.Graphics2D g = image.createGraphics();
+        g.setColor(Palette.LIGHT.background());
+        g.fillRect(0, 0, image.getWidth(), image.getHeight());
+        component.paint(g);
+        g.dispose();
+        int background = Palette.LIGHT.background().getRGB();
+        for (int y = row.y; y < row.y + row.height; y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (image.getRGB(x, y) != background) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Test
