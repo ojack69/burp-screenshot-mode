@@ -62,8 +62,9 @@ public final class OpenShortcut {
 
     /**
      * The keys for a key press, as Burp writes them, or why they can't be a hotkey. Burp's hotkeys need Ctrl and allow
-     * Alt and Shift besides; the key is a letter, a digit or F1 to F12, whose names are the same in every keyboard
-     * layout and language.
+     * Alt and Shift besides: Burp registers Alt+S or Alt+F5 without a word, but never fires them (seen in Community
+     * 2026.12.3 on Linux, from a request table and from a message editor). The key is a letter, a digit or F1 to F12,
+     * whose names are the same in every keyboard layout and language.
      *
      * @return {@code null} for a modifier pressed on its own, while the combination is still being made
      */
@@ -86,7 +87,10 @@ public final class OpenShortcut {
                 InputEvent.SHIFT_DOWN_MASK |
                 InputEvent.ALT_GRAPH_DOWN_MASK);
         if ((pressed & InputEvent.CTRL_DOWN_MASK) == 0 || (pressed & ~allowed) != 0) {
-            return new Pressed(null, "Use Ctrl, with Alt or Shift if you like, and a letter, a digit or F1–F12.");
+            return new Pressed(
+                null,
+                "Burp's hotkeys need Ctrl: use Ctrl, with Alt or Shift if you like, and a letter, a digit or F1–F12."
+            );
         }
         String key;
         if (keyCode >= KeyEvent.VK_A && keyCode <= KeyEvent.VK_Z) {

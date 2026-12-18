@@ -133,7 +133,8 @@ Package root: `src/main/java/it/unlocksecurity/burp/screenshotmode/`.
   registers the templates panel (`ui.TemplatesTab`) in Burp's settings window, the context menu and the hotkey that
   opens the window (each with a fallback for older Burp versions: a suite tab, a hotkey in message editors only). The
   hotkey is Ctrl+Shift+S unless the user picked another at the top of the templates panel: `ui.OpenShortcut` keeps it
-  under `screenshot-mode.hotkey` in Burp's format (Ctrl, optional Alt and Shift, a letter, digit or F1–F12) and asks
+  under `screenshot-mode.hotkey` in Burp's format (Ctrl, optional Alt and Shift, a letter, digit or F1–F12: Burp
+  registers Alt-only hotkeys such as Alt+S without an error but never fires them) and asks
   the extension to swap the registration (Burp can't change a registered hotkey: the old one is deregistered and the
   new one registered, the old one put back if Burp refuses it), storing the keys only once Burp took them. Burp puts a
   settings panel in a scroll pane at its preferred height (on a vertical `BoxLayout` page, at `North` of the scroll
