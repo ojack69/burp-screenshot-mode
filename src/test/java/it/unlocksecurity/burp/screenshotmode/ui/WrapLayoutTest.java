@@ -29,6 +29,21 @@ class WrapLayoutTest {
     }
 
     @Test
+    void leavesRoomForTheRowsItLaysOutWhenAParentFallsBackToMinimumSizes() {
+        // Laid out at their preferred widths, the boxes wrap into two rows; at their minimum widths they would fit in
+        // one, but they are never laid out that small.
+        JPanel panel = new JPanel(new WrapLayout(0, 0));
+        for (int i = 0; i < 3; i++) {
+            JPanel box = new JPanel();
+            box.setPreferredSize(new Dimension(100, 20));
+            box.setMinimumSize(new Dimension(50, 20));
+            panel.add(box);
+        }
+        panel.setSize(250, 20);
+        assertEquals(40, panel.getMinimumSize().height, "the two rows it lays out, as GridBagLayout asks when short");
+    }
+
+    @Test
     void prefersOneWholeRowInAScrollPaneToo() {
         // Laid out in a window, as in the settings sidebar: a row 1 px short of its components wraps the last one.
         JPanel panel = fill(

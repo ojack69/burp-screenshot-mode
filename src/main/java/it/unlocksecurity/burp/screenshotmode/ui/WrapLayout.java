@@ -129,6 +129,10 @@ final class WrapLayout extends FlowLayout {
     @Override
     public Dimension minimumLayoutSize(Container target) {
         Dimension minimum = layoutSize(target, false, false);
+        // The rows are laid out at the components' preferred sizes, which may wrap into more rows than their minimum
+        // sizes would: a parent that falls back to minimum sizes, as GridBagLayout does when it is short of width,
+        // must still leave room for all of them.
+        minimum.height = Math.max(minimum.height, layoutSize(target, true, false).height);
         if (wantsOneRow) {
             int widest = 0;
             for (Component component : target.getComponents()) {
