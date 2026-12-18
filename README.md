@@ -23,7 +23,7 @@ No external tools, no manual cropping and blurring.
 - **Live preview** of the request and response, side by side or stacked, with syntax colors and a Pretty view for
   JSON, HTML, XML, CSS and JavaScript bodies.
 - **Redact** secrets with replacement text, a black box or blur, or cut them out, and **highlight** what matters
-  with a marker or a rectangle. Rules match headers or a regex, optionally only some of its capture groups, or the
+  with a marker, an underline, both or a rectangle. Rules match headers or a regex, optionally only some of its capture groups, or the
   footer's time, size or round trip.
 - **Decode** what you highlight (URL, Base64, HTML, hex, JWT, gzip, or detected automatically) into a pane under the
   messages or under each one, like Burp's Inspector, and highlight text in the decoded values too.

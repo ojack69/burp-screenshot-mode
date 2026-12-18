@@ -11,7 +11,12 @@ import java.util.List;
  */
 public record Decorated(String text, List<Span> spans, String source, List<Edit> edits) {
     public enum Kind {
+        /** A highlight's translucent fill and underline. */
         HIGHLIGHT,
+        /** A highlight's translucent fill alone. */
+        FILL,
+        /** A highlight's underline alone. */
+        UNDERLINE,
         RECTANGLE,
         BLUR,
         OPAQUE,

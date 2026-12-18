@@ -20,6 +20,24 @@ import org.junit.jupiter.api.Test;
 
 class MessageViewTest {
 
+    @Test
+    void paintsTheFillTheUnderlineOrBoth() {
+        Color red = Color.RED;
+        java.awt.geom.Rectangle2D.Double box = new java.awt.geom.Rectangle2D.Double(10, 10, 40, 20);
+        for (Decorated.Kind kind : List.of(Decorated.Kind.HIGHLIGHT, Decorated.Kind.FILL, Decorated.Kind.UNDERLINE)) {
+            BufferedImage image = new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, 60, 40);
+            MessageView.RulePainter.mark(g, kind, red, box);
+            g.dispose();
+            boolean filled = image.getRGB(30, 15) != Color.WHITE.getRGB();
+            boolean underlined = image.getRGB(30, 29) == red.getRGB();
+            assertEquals(kind != Decorated.Kind.UNDERLINE, filled, kind + " fill");
+            assertEquals(kind != Decorated.Kind.FILL, underlined, kind + " underline");
+        }
+    }
+
     private static final int WIDTH = 300;
     private static final Font FONT = new Font(Font.MONOSPACED, Font.PLAIN, 13);
 

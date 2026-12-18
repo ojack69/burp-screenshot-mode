@@ -69,7 +69,7 @@ class SettingsFormSelectionTest {
         form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "admin", RuleTarget.RESPONSE, 0);
         assertTrue(settings.highlights.getFirst().block);
 
-        settings.newHighlightMode = HighlightMode.HIGHLIGHT;
+        settings.newHighlightMode = HighlightMode.FILL_UNDERLINE;
         form.onSelectionAction(MessagePane.SelectionAction.HIGHLIGHT, "role", RuleTarget.RESPONSE, 0);
         assertFalse(settings.highlights.getFirst().block, "the default is for rectangles only");
     }

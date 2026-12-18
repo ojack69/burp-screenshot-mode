@@ -49,14 +49,18 @@ class RuleListTest {
         HighlightRule pattern = HighlightRule.create("\"role\": \"admin\"", RuleTarget.REQUEST, MatchMode.STRING);
         pattern.targets.add(RuleTarget.RESPONSE);
         assertEquals("\"role\": \"admin\"", RuleList.title(pattern), "unnamed rules show their pattern");
-        assertEquals("Request · Response · Highlight", RuleList.summary(pattern));
+        assertEquals("Request · Response · Highlight + underline", RuleList.summary(pattern));
         pattern.block = true;
-        assertEquals("Request · Response · Highlight, one block", RuleList.summary(pattern));
+        assertEquals("Request · Response · Highlight + underline, one block", RuleList.summary(pattern));
         pattern.block = false;
 
         HighlightRule header = HighlightRule.forHeaders(List.of("Strict-Transport-Security"));
         assertEquals("Strict-Transport-Security", RuleList.title(header));
+        assertEquals("Header · Highlight and underline the whole line", RuleList.summary(header));
+        header.mode = HighlightMode.FILL;
         assertEquals("Header · Highlight the whole line", RuleList.summary(header));
+        header.mode = HighlightMode.UNDERLINE;
+        assertEquals("Header · Underline the whole line", RuleList.summary(header));
         assertEquals("No headers yet", RuleList.title(HighlightRule.forHeaders(List.of())));
     }
 
@@ -492,10 +496,10 @@ class RuleListTest {
     void saysHowAHighlightDecodes() {
         HighlightRule rule = HighlightRule.create("x", RuleTarget.REQUEST, MatchMode.STRING);
         rule.decodeMode = DecodeMode.AUTO;
-        assertEquals("Request · Highlight · Decode", RuleList.summary(rule));
+        assertEquals("Request · Highlight + underline · Decode", RuleList.summary(rule));
         rule.decodeMode = DecodeMode.STEPS;
         rule.decodeSteps = new java.util.ArrayList<>(List.of(DecodeStep.URL, DecodeStep.BASE64));
-        assertEquals("Request · Highlight · Decode URL | Base64", RuleList.summary(rule));
+        assertEquals("Request · Highlight + underline · Decode URL | Base64", RuleList.summary(rule));
     }
 
     @Test

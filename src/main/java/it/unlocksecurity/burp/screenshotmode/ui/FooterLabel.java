@@ -1,10 +1,8 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
 import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
-import it.unlocksecurity.burp.screenshotmode.model.HighlightMode;
 import it.unlocksecurity.burp.screenshotmode.model.HighlightRule;
 import it.unlocksecurity.burp.screenshotmode.render.RuleEngine;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -18,8 +16,8 @@ import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
 /**
- * An item of the footer, marked by the footer highlights that name it as the messages are: a translucent fill with an
- * underline, or an outline. Its padding leaves room for the outline, which is drawn outside the text.
+ * An item of the footer, marked by the footer highlights that name it as the messages are: a translucent fill, an
+ * underline, both, or an outline. Its padding leaves room for the outline, which is drawn outside the text.
  */
 final class FooterLabel extends JLabel {
 
@@ -55,23 +53,7 @@ final class FooterLabel extends JLabel {
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             for (HighlightRule rule : marks) {
                 Color color = RuleEngine.parseColor(rule.color, Color.YELLOW);
-                if (rule.mode == HighlightMode.RECTANGLE) {
-                    g.setColor(color);
-                    g.setStroke(new BasicStroke(2f));
-                    g.draw(
-                        new Rectangle2D.Double(
-                            text.getX() - 2,
-                            text.getY() - 2,
-                            text.getWidth() + 4,
-                            text.getHeight() + 4
-                        )
-                    );
-                } else {
-                    g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 0x40));
-                    g.fill(text);
-                    g.setColor(color);
-                    g.fill(new Rectangle2D.Double(text.getX(), text.getMaxY() - 2, text.getWidth(), 2));
-                }
+                MessageView.RulePainter.mark(g, RuleEngine.kind(rule.mode), color, text);
             }
             g.dispose();
         }

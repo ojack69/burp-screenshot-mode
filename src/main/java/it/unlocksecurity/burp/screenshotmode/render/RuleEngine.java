@@ -99,8 +99,7 @@ public final class RuleEngine {
 
         List<Decorated.Span> sourceSpans = new ArrayList<>();
         for (HighlightRule rule : highlights) {
-            Decorated.Kind kind =
-                rule.mode == HighlightMode.RECTANGLE ? Decorated.Kind.RECTANGLE : Decorated.Kind.HIGHLIGHT;
+            Decorated.Kind kind = kind(rule.mode);
             Color color = parseColor(rule.color, Color.YELLOW);
             Found found = only(find(text, rule, true), rule);
             statuses.accept(rule, status(found, rule));
@@ -429,6 +428,16 @@ public final class RuleEngine {
         }
         compiled.namedGroups().forEach((name, group) -> labels[group - 1] = name);
         return List.of(labels);
+    }
+
+    /** How a highlight in {@code mode} is painted. */
+    public static Decorated.Kind kind(HighlightMode mode) {
+        return switch (mode) {
+            case FILL -> Decorated.Kind.FILL;
+            case FILL_UNDERLINE -> Decorated.Kind.HIGHLIGHT;
+            case UNDERLINE -> Decorated.Kind.UNDERLINE;
+            case RECTANGLE -> Decorated.Kind.RECTANGLE;
+        };
     }
 
     public static Color parseColor(String hex, Color fallback) {

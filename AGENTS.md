@@ -296,7 +296,11 @@ template import/export) run through `Widgets.inBackground`, a `SwingWorker` that
   with Rectangle only), set in the "New highlights" row at the top of the Rules tab's highlights, are the style every
   new highlight starts with (`Settings.styleNew`, applied by `SettingsForm` wherever
   a highlight is added: +, the preview's right-click menu, the Headers tab). Stored in templates as `newHighlight`
-  only when not the default (Highlight, yellow).
+  only when not the default (Highlight + underline, yellow).
+- A highlight's style (`HighlightMode`) is Highlight (a translucent fill, id `fill`), Highlight + underline (id
+  `highlight`, the only style before the others, kept as the default because a light fill alone is faint),
+  Underline or Rectangle. `RuleEngine.kind` turns it into a `Decorated.Kind`, which `MessageView.RulePainter.mark`
+  paints for the messages, the URL bar and the decoded values, and `FooterLabel` for the footer.
 - `SettingsForm` mutates a `Settings` in place, in three tabs (Rules, Headers, Appearance), and is the sidebar of both
   the screenshot window and the template editor in `TemplatesTab`, which share its preview right-click actions
   (`onSelectionAction`). `TemplateCodec.sameSettings` (comparison of the stored form) drives the "Modified"/"Unsaved"

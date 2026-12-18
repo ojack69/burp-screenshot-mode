@@ -215,7 +215,7 @@ final class MessageView extends JTextPane {
         setDocument(document);
 
         for (Decorated.Span span : decorated.spans()) {
-            if (span.kind() == Decorated.Kind.HIGHLIGHT || span.kind() == Decorated.Kind.RECTANGLE) {
+            if (RulePainter.paints(span.kind())) {
                 try {
                     getHighlighter().addHighlight(
                         span.from(),
@@ -414,8 +414,8 @@ final class MessageView extends JTextPane {
         }
     }
 
-    /** Paints highlight rules: a translucent fill with an underline, or an outline ({@code rectangle} mode). */
-    private static final class RulePainter implements Highlighter.HighlightPainter {
+    /** Paints highlight rules: a translucent fill, an underline, both, or an outline ({@code rectangle} mode). */
+    static final class RulePainter implements Highlighter.HighlightPainter {
 
         private final Decorated.Kind kind;
         private final Color color;
@@ -446,21 +446,38 @@ final class MessageView extends JTextPane {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             for (Rectangle2D row : rows) {
-                if (kind == Decorated.Kind.RECTANGLE) {
-                    // CSS "outline: 2px solid; outline-offset: 1px": a 2px stroke centred 2px outside the box.
-                    g.setColor(color);
-                    g.setStroke(new BasicStroke(2f));
-                    g.draw(
-                        new Rectangle2D.Double(row.getX() - 2, row.getY() - 2, row.getWidth() + 4, row.getHeight() + 4)
-                    );
-                } else {
-                    g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 0x40));
-                    g.fill(row);
-                    g.setColor(color);
-                    g.fill(new Rectangle2D.Double(row.getX(), row.getMaxY() - 2, row.getWidth(), 2));
-                }
+                mark(g, kind, color, row);
             }
             g.dispose();
+        }
+
+        /** Whether {@code kind} is a highlight's, which this painter paints. */
+        static boolean paints(Decorated.Kind kind) {
+            return (
+                kind == Decorated.Kind.HIGHLIGHT ||
+                kind == Decorated.Kind.FILL ||
+                kind == Decorated.Kind.UNDERLINE ||
+                kind == Decorated.Kind.RECTANGLE
+            );
+        }
+
+        /** Marks {@code box}, the bounds of some text, as a highlight of {@code kind} does. */
+        static void mark(Graphics2D g, Decorated.Kind kind, Color color, Rectangle2D box) {
+            if (kind == Decorated.Kind.RECTANGLE) {
+                // CSS "outline: 2px solid; outline-offset: 1px": a 2px stroke centred 2px outside the box.
+                g.setColor(color);
+                g.setStroke(new BasicStroke(2f));
+                g.draw(new Rectangle2D.Double(box.getX() - 2, box.getY() - 2, box.getWidth() + 4, box.getHeight() + 4));
+                return;
+            }
+            if (kind != Decorated.Kind.UNDERLINE) {
+                g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 0x40));
+                g.fill(box);
+            }
+            if (kind != Decorated.Kind.FILL) {
+                g.setColor(color);
+                g.fill(new Rectangle2D.Double(box.getX(), box.getMaxY() - 2, box.getWidth(), 2));
+            }
         }
     }
 }

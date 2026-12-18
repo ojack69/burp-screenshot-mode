@@ -10,7 +10,7 @@ public final class HighlightRule extends Rule {
     public static final String DEFAULT_COLOR = "#ffff00";
 
     public String color = DEFAULT_COLOR;
-    public HighlightMode mode = HighlightMode.HIGHLIGHT;
+    public HighlightMode mode = HighlightMode.FILL_UNDERLINE;
     /**
      * {@link RuleType#PATTERN} only: highlight only this match of the pattern in each part, counted from 1, as found
      * from a selection; 0 highlights every match.

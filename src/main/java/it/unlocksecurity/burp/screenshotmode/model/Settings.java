@@ -50,7 +50,7 @@ public final class Settings {
     public int scale = DEFAULT_SCALE;
     public List<HighlightRule> highlights = new ArrayList<>();
     /** The style a new highlight starts with, whichever way it is added. */
-    public HighlightMode newHighlightMode = HighlightMode.HIGHLIGHT;
+    public HighlightMode newHighlightMode = HighlightMode.FILL_UNDERLINE;
     /** The color a new highlight starts with, as "#rrggbb". */
     public String newHighlightColor = HighlightRule.DEFAULT_COLOR;
     /** Whether a new rectangle marks a match over several rows as one block; only with {@link HighlightMode#RECTANGLE}. */

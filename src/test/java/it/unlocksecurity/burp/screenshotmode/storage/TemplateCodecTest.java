@@ -306,6 +306,22 @@ class TemplateCodecTest {
     }
 
     @Test
+    void roundTripsEveryHighlightStyleAndKeepsTheOldOne() {
+        assertEquals("highlight", HighlightMode.FILL_UNDERLINE.id(), "what highlights saved before stored");
+        for (HighlightMode mode : HighlightMode.values()) {
+            Settings settings = new Settings();
+            HighlightRule rule = HighlightRule.forHeaders(List.of("Cookie"));
+            rule.mode = mode;
+            settings.highlights.add(rule);
+            settings.newHighlightMode = mode;
+            String encoded = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
+            Settings decoded = decodeSettings(encoded);
+            assertEquals(mode, decoded.highlights.getFirst().mode);
+            assertEquals(mode, decoded.newHighlightMode);
+        }
+    }
+
+    @Test
     void roundTripsHowAHighlightDecodesAndWhereTheValuesShow() {
         Settings settings = new Settings();
         HighlightRule auto = HighlightRule.create("a", RuleTarget.REQUEST, MatchMode.STRING);
@@ -482,7 +498,7 @@ class TemplateCodecTest {
     @Test
     void keepsTheStyleOfNewHighlights() {
         Settings settings = decodeSettings(v3(V3_SETTINGS));
-        assertEquals(HighlightMode.HIGHLIGHT, settings.newHighlightMode, "missing: the default");
+        assertEquals(HighlightMode.FILL_UNDERLINE, settings.newHighlightMode, "missing: the default");
         assertEquals(HighlightRule.DEFAULT_COLOR, settings.newHighlightColor);
         String plain = TemplateCodec.encode(new StoredData(List.of(new Template("t1", "Mine", settings)), "t1"));
         assertFalse(plain.contains("newHighlight"), "the default is not stored");
@@ -504,7 +520,7 @@ class TemplateCodecTest {
                 )
             )
         );
-        assertEquals(HighlightMode.HIGHLIGHT, odd.newHighlightMode, "a style this release doesn't know");
+        assertEquals(HighlightMode.FILL_UNDERLINE, odd.newHighlightMode, "a style this release doesn't know");
         assertEquals(HighlightRule.DEFAULT_COLOR, odd.newHighlightColor, "not a #rrggbb color");
     }
 

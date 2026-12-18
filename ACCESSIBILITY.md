@@ -34,12 +34,16 @@ Our priorities are:
 - The window and its controls scale with the font size set in Burp's settings.
 - Rule checks say in words how many times a rule matched and why it failed; the *Headers* tab says in words which
   rules redact or highlight each header.
-- Highlights can be drawn as a rectangle as well as a translucent marker, so they don't depend on color only.
+- Highlights can be drawn as a rectangle or an underline as well as a translucent marker, so they don't depend on
+  color only. New highlights start as a marker with an underline, which shows whatever its color.
 - Screenshots are images, which screen readers can't read. Select text in the preview and copy it to put the same
   request and response in your report as text, with the redacted values still hidden.
 
 ## Known limitations
 
+- The *Highlight* style alone is a translucent fill: in a light color, such as the default yellow, it barely stands
+  out from a light background (about 1.05:1 for yellow on white). Pick *Highlight + underline*, *Underline* or
+  *Rectangle*, or a darker color, where the image must read without color.
 - The extension hasn't been tested with screen readers yet (VoiceOver, NVDA, JAWS, Orca). On Windows, Java
   applications such as Burp need the [Java Access Bridge](https://docs.oracle.com/en/java/javase/21/access/enabling-and-testing-java-access-bridge.html)
   to talk to a screen reader.

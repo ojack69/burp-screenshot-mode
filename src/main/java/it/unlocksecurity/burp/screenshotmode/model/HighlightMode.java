@@ -1,7 +1,15 @@
 package it.unlocksecurity.burp.screenshotmode.model;
 
+/** How a highlight marks what it matches. */
 public enum HighlightMode implements Labeled {
-    HIGHLIGHT("highlight", "Highlight"),
+    /** A translucent fill, which a light color makes faint. */
+    FILL("fill", "Highlight"),
+    /**
+     * The fill with an underline in the full color, which shows whatever the color. Its id is the one every highlight
+     * had before the fill and the underline could be picked apart.
+     */
+    FILL_UNDERLINE("highlight", "Highlight + underline"),
+    UNDERLINE("underline", "Underline"),
     RECTANGLE("rectangle", "Rectangle");
 
     private final String id;

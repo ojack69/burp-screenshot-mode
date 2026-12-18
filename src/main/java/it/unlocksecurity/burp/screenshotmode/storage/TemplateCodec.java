@@ -206,7 +206,7 @@ public final class TemplateCodec {
         }
         object.add("highlights", highlights);
         if (
-            settings.newHighlightMode != HighlightMode.HIGHLIGHT ||
+            settings.newHighlightMode != HighlightMode.FILL_UNDERLINE ||
             !settings.newHighlightColor.equals(HighlightRule.DEFAULT_COLOR) ||
             settings.newHighlightBlock
         ) {
@@ -594,7 +594,11 @@ public final class TemplateCodec {
         JsonObject style = element.getAsJsonObject();
         JsonElement mode = style.get("mode");
         if (mode != null && isString(mode)) {
-            settings.newHighlightMode = lenientEnum(HighlightMode.class, mode.getAsString(), HighlightMode.HIGHLIGHT);
+            settings.newHighlightMode = lenientEnum(
+                HighlightMode.class,
+                mode.getAsString(),
+                HighlightMode.FILL_UNDERLINE
+            );
         }
         JsonElement color = style.get("color");
         if (color != null && isString(color) && color.getAsString().matches("#[0-9a-fA-F]{6}")) {

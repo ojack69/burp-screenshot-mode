@@ -108,6 +108,21 @@ class RuleEngineTest {
     }
 
     @Test
+    void eachHighlightStyleHasItsOwnKind() {
+        HighlightRule rule = highlight("Cookie", MatchMode.STRING);
+        for (HighlightMode mode : HighlightMode.values()) {
+            rule.mode = mode;
+            Decorated.Span span = RuleEngine.apply(TEXT, List.of(rule), List.of()).spans().getFirst();
+            assertEquals(RuleEngine.kind(mode), span.kind(), mode.id());
+        }
+        assertEquals(
+            4,
+            java.util.Arrays.stream(HighlightMode.values()).map(RuleEngine::kind).distinct().count(),
+            "no two styles paint alike"
+        );
+    }
+
+    @Test
     void highlightsOverlappingARedactionAreDropped() {
         Decorated result = RuleEngine.apply(
             TEXT,

@@ -353,8 +353,12 @@ final class RuleList<R extends Rule> extends JPanel {
             String block = highlight.block ? ", one block" : "";
             if (rule.type == RuleType.HEADER) {
                 return (
-                    (highlight.mode == HighlightMode.RECTANGLE ? "Box the whole line" : "Highlight the whole line") +
-                    block
+                    switch (highlight.mode) {
+                        case RECTANGLE -> "Box the whole line";
+                        case UNDERLINE -> "Underline the whole line";
+                        case FILL -> "Highlight the whole line";
+                        case FILL_UNDERLINE -> "Highlight and underline the whole line";
+                    } + block
                 );
             }
             if (rule.type == RuleType.FOOTER) {
