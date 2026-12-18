@@ -48,7 +48,8 @@ Our priorities are:
 - Arrows are drawn on the image with the mouse only; copying or saving the image doesn't need one.
 - The text of a footer item (time, size, round trip) is edited with the mouse only: a double-click on the item, or
   *Edit text* in its right-click menu. Typing then works as in any text field: **Enter** keeps the text and **Esc**
-  cancels. An item the message doesn't have can't be added.
+  cancels. A time or round trip the message doesn't have is added with the *Add time* and *Add round trip* buttons
+  above the preview, which put the focus in the item's field.
 - The share of the room between the request and the response is set with the mouse only: by dragging the divider
   between them, or with *Split evenly* (a double-click on the divider, or the right-click menu of the messages).
 - The contrast of highlights, and of the colors of a custom theme, depends on the colors you pick; the extension

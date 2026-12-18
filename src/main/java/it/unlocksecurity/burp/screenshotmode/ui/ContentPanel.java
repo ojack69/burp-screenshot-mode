@@ -91,6 +91,8 @@ final class ContentPanel extends JPanel {
      * null} when the footer can't be edited.
      */
     private BiConsumer<FooterItem, String> footerEditor;
+    /** The items the settings show but the message lacks, which {@link #editFooter} may add. */
+    private java.util.Set<FooterItem> addable = java.util.Set.of();
     /** Whether the footer shows under the only part shown, for the footer rules. */
     private boolean footerWithPart;
     /** The decoded values of the whole screenshot, under the messages: the Stacked layout. */
@@ -262,6 +264,11 @@ final class ContentPanel extends JPanel {
         footerEditor = editor;
     }
 
+    /** The items {@link #editFooter} may add to the footer of the next renders, though the message lacks them. */
+    void setAddableFooter(java.util.Set<FooterItem> items) {
+        addable = java.util.Set.copyOf(items);
+    }
+
     /**
      * Puts a text field in place of the item: Enter or leaving the field keeps the text, Escape cancels, and an empty
      * text shows the message's own again.
@@ -271,9 +278,18 @@ final class ContentPanel extends JPanel {
     JTextField editFooter(FooterItem item) {
         FooterLabel label = footerLabel(item);
         java.awt.Container parent = label.getParent();
-        if (footerEditor == null || parent == null || !label.isVisible()) {
+        if (footerEditor == null || parent == null || (!label.isVisible() && !addable.contains(item))) {
             return null;
         }
+        // An item the message lacks shows while it is typed in; empty, it goes again.
+        boolean adding = !label.isVisible();
+        if (adding) {
+            label.setText("");
+            label.setVisible(true);
+            separatorLabel.setVisible(sizeLabel.isVisible() && roundTripLabel.isVisible());
+            footer.setVisible(true);
+        }
+        String example = adding ? Footer.example(item) : null;
         Object constraints = parent.getLayout() instanceof BorderLayout border ? border.getConstraints(label) : null;
         int index = java.util.Arrays.asList(parent.getComponents()).indexOf(label);
         JTextField field = new JTextField(label.getText()) {
@@ -281,12 +297,20 @@ final class ContentPanel extends JPanel {
             public java.awt.Dimension getPreferredSize() {
                 // As wide as the text, so it stays where the item was, with room to type when it is short.
                 java.awt.Dimension size = super.getPreferredSize();
-                size.width = Math.max(size.width, getFontMetrics(getFont()).charWidth('0') * 12);
+                java.awt.FontMetrics metrics = getFontMetrics(getFont());
+                int room =
+                    example == null
+                        ? metrics.charWidth('0') * 12
+                        : metrics.stringWidth(example + "0") + getInsets().left + getInsets().right;
+                size.width = Math.max(size.width, room);
                 return size;
             }
         };
         field.setFont(label.getFont());
         field.getAccessibleContext().setAccessibleName(item.label());
+        if (example != null) {
+            Widgets.placeholder(field, example);
+        }
         boolean[] done = { false };
         java.util.function.Consumer<Boolean> finish = keep -> {
             if (done[0]) {
@@ -300,6 +324,8 @@ final class ContentPanel extends JPanel {
             if (keep) {
                 String text = field.getText().strip();
                 footerEditor.accept(item, text.isEmpty() ? null : text);
+            } else if (adding) {
+                footerEditor.accept(item, null);
             }
         };
         field.addActionListener(event -> finish.accept(true));
@@ -469,10 +495,13 @@ final class ContentPanel extends JPanel {
     record Footer(String time, String size, String roundTrip) {
         static final Footer NONE = new Footer(null, null, null);
 
-        /** This footer with the texts typed over its items; an item not shown stays hidden. */
-        Footer withTexts(Map<FooterItem, String> texts) {
+        /**
+         * This footer with the texts typed over its items, and over the {@code missing} items it lacks; any other item
+         * not shown stays hidden.
+         */
+        Footer withTexts(Map<FooterItem, String> texts, java.util.Set<FooterItem> missing) {
             java.util.function.Function<FooterItem, String> shown = item ->
-                text(item) == null ? null : texts.getOrDefault(item, text(item));
+                text(item) == null && !missing.contains(item) ? null : texts.getOrDefault(item, text(item));
             return new Footer(
                 shown.apply(FooterItem.TIME),
                 shown.apply(FooterItem.SIZE),
@@ -488,6 +517,31 @@ final class ContentPanel extends JPanel {
                 info ? NumberFormat.getIntegerInstance().format(data.responseLength()) + " bytes" : null,
                 info && data.roundtripMillis() != null ? data.roundtripMillis() + "ms" : null
             );
+        }
+
+        /**
+         * The items {@code settings} show that {@code data} doesn't know, which can be typed in: the time of a request
+         * Burp has no time for, and the round trip of a response without one. Without a response there is no size or
+         * round trip to add.
+         */
+        static java.util.Set<FooterItem> missing(MessageData data, Settings settings) {
+            java.util.Set<FooterItem> missing = java.util.EnumSet.noneOf(FooterItem.class);
+            if (settings.showTimestamp && data.requestTime() == null) {
+                missing.add(FooterItem.TIME);
+            }
+            if (settings.showResponseInfo && data.responseLength() != null && data.roundtripMillis() == null) {
+                missing.add(FooterItem.ROUND_TRIP);
+            }
+            return missing;
+        }
+
+        /** What an item looks like, to show while one is typed in. */
+        static String example(FooterItem item) {
+            return switch (item) {
+                case TIME -> TIMESTAMP.format(java.time.ZonedDateTime.now());
+                case SIZE -> NumberFormat.getIntegerInstance().format(1234) + " bytes";
+                case ROUND_TRIP -> "120ms";
+            };
         }
 
         String text(FooterItem item) {

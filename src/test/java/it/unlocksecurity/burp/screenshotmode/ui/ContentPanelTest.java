@@ -772,9 +772,72 @@ class ContentPanelTest {
     void showsTheTextsTypedOverTheFooterOnlyWhereItHasItems() {
         ContentPanel.Footer footer = new ContentPanel.Footer(null, "10 bytes", "5ms");
         ContentPanel.Footer typed = footer.withTexts(
-            java.util.Map.of(FooterItem.TIME, "yesterday", FooterItem.ROUND_TRIP, "about 5ms")
+            java.util.Map.of(FooterItem.TIME, "yesterday", FooterItem.ROUND_TRIP, "about 5ms"),
+            java.util.Set.of()
         );
         assertEquals(new ContentPanel.Footer(null, "10 bytes", "about 5ms"), typed, "a hidden item stays hidden");
+        ContentPanel.Footer added = footer.withTexts(
+            java.util.Map.of(FooterItem.TIME, "yesterday"),
+            java.util.Set.of(FooterItem.TIME)
+        );
+        assertEquals(new ContentPanel.Footer("yesterday", "10 bytes", "5ms"), added, "a missing item typed in shows");
+    }
+
+    @Test
+    void offersToAddOnlyTheItemsTheSettingsShowAndTheMessageLacks() {
+        Settings settings = new Settings();
+        settings.showTimestamp = true;
+        settings.showResponseInfo = true;
+        MessageData untimed = new MessageData(
+            "k",
+            "https://x/",
+            "GET / HTTP/1.1\n",
+            "HTTP/1.1 200 OK\n",
+            10,
+            null,
+            null
+        );
+        assertEquals(
+            java.util.Set.of(FooterItem.TIME, FooterItem.ROUND_TRIP),
+            ContentPanel.Footer.missing(untimed, settings)
+        );
+        MessageData requestOnly = new MessageData("k", "https://x/", "GET / HTTP/1.1\n", null, null, null, null);
+        assertEquals(
+            java.util.Set.of(FooterItem.TIME),
+            ContentPanel.Footer.missing(requestOnly, settings),
+            "no size or round trip without a response"
+        );
+        settings.showTimestamp = false;
+        settings.showResponseInfo = false;
+        assertEquals(java.util.Set.of(), ContentPanel.Footer.missing(untimed, settings));
+    }
+
+    @Test
+    void addsAMissingItemOfTheFooterInPlace() throws Throwable {
+        Settings settings = new Settings();
+        settings.showTimestamp = true;
+        settings.showResponseInfo = false;
+        MessageData data = new MessageData("key", "https://x/", "GET / HTTP/1.1\n", "HTTP/1.1 200 OK\n", 10, 5L, null);
+        java.util.List<String> typed = new java.util.ArrayList<>();
+        onEdt(() -> {
+            ContentPanel content = new ContentPanel();
+            content.setFooterEditor((item, text) -> typed.add(item.id() + "=" + text));
+            content.render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+            assertFalse(content.footer().isVisible());
+            assertEquals(null, content.editFooter(FooterItem.TIME), "only an item the message lacks can be added");
+
+            content.setAddableFooter(java.util.Set.of(FooterItem.TIME));
+            javax.swing.JTextField field = content.editFooter(FooterItem.TIME);
+            assertEquals("", field.getText());
+            assertTrue(content.footer().isVisible(), "the footer shows while the item is typed in");
+            field.setText("12 Dec 2026, 10:00:00");
+            field.postActionEvent();
+
+            content.render(data, settings, Palette.LIGHT, FONT, FONT, ContentPanel.Footer.of(data, settings));
+            javax.swing.JTextField cancelled = content.editFooter(FooterItem.TIME);
+            cancelled.getActionMap().get("cancel-edit").actionPerformed(null);
+        });
+        assertEquals(List.of("time=12 Dec 2026, 10:00:00", "time=null"), typed, "cancelling an addition drops it");
     }
 
     @Test

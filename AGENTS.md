@@ -214,8 +214,11 @@ engine never sees them. `ContentPanel` shows each item as a `FooterLabel`, which
 `MessageView` does, and counts the items each rule marks as its status. The screenshot window lets the
 text of a shown item be edited in place (`ContentPanel.setFooterEditor`, `editFooter`: a text field swapped in for the
 label on a double-click or right-click › Edit text; Enter or leaving it keeps the text, Esc cancels, empty goes back
-to the message's own). The texts live in `SessionState.footerTexts`, per message, never in templates or undo, and
-`Footer.withTexts` applies them only to items the settings show. Right-click on an item ›
+to the message's own). An item the settings show but Burp has no value for (`Footer.missing`: the time, or the round
+trip of a response) can be typed in: the preview bar offers "Add time" and "Add round trip", which open the same field
+in the footer (`ContentPanel.setAddableFooter`), empty with an example as placeholder; empty or Esc drops the item
+again. Without a response nothing about it can be added. The texts live in `SessionState.footerTexts`, per message,
+never in templates or undo, and `Footer.withTexts` applies them only to items the settings show. Right-click on an item ›
 Highlight (`SelectionAction.HIGHLIGHT_FOOTER`) opens the rule already marking it, or adds one; the template editor's
 Rules tab shows the footer under the part while a footer rule is open (`TemplatePreview.setFooterWithPart`).
 With Appearance › Headers set to Fixed (`Settings.fixedHeaders`), each `MessagePane` keeps its start line, headers and

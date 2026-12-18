@@ -1,5 +1,6 @@
 package it.unlocksecurity.burp.screenshotmode.ui;
 
+import it.unlocksecurity.burp.screenshotmode.model.FooterItem;
 import it.unlocksecurity.burp.screenshotmode.model.HeightMode;
 import it.unlocksecurity.burp.screenshotmode.model.RedactionRule;
 import it.unlocksecurity.burp.screenshotmode.model.RuleTarget;
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -51,6 +53,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -104,9 +107,10 @@ final class ScreenshotDialog extends JDialog {
     private final JLabel pageNote = new JLabel();
     private final JLabel tooLarge = new JLabel("⚠ Too large to export: choose a smaller height or scale");
     private final JLabel prettyFailed = new JLabel("⚠ Pretty view failed: showing raw");
-    // Not warnings: nothing is wrong with the export. The footer can't show a time Burp doesn't have, and a very long
-    // message shows only its start.
-    private final JLabel noTimestamp = Widgets.hint("No timestamp available");
+    // Not warnings: nothing is wrong with the export. The footer can't show a time Burp doesn't have, unless one is
+    // typed in, and a very long message shows only its start.
+    private final JButton addTime = Widgets.button("Add time");
+    private final JButton addRoundTrip = Widgets.button("Add round trip");
     private final JLabel truncated = Widgets.hint("");
     private final JButton otherPart = Widgets.button("Show another part…");
     private final Runnable templatesListener = this::reloadTemplates;
@@ -376,8 +380,14 @@ final class ScreenshotDialog extends JDialog {
         otherPart.setVisible(movableParts().size() > 0);
         otherPart.addActionListener(event -> chooseParts());
         right.add(otherPart);
-        noTimestamp.setVisible(false);
-        right.add(noTimestamp);
+        addTime.setToolTipText("Burp has no time for this request: type one in the footer");
+        addRoundTrip.setToolTipText("Burp has no round trip for this response: type one in the footer");
+        for (JButton add : new JButton[] { addTime, addRoundTrip }) {
+            FooterItem item = add == addTime ? FooterItem.TIME : FooterItem.ROUND_TRIP;
+            add.setVisible(false);
+            add.addActionListener(event -> addFooter(item));
+            right.add(add);
+        }
         JPanel bar = new JPanel(new PreviewBarLayout(left, right));
         bar.add(left);
         bar.add(right);
@@ -450,7 +460,14 @@ final class ScreenshotDialog extends JDialog {
             int rightHeight = right.getPreferredSize().height;
             if (oneRow(bar, bar.getWidth())) {
                 int height = Math.max(leftHeight, rightHeight);
-                left.setBounds(insets.left, insets.top, width - rightWidth - GAP, height);
+                // Its own height, centered: a hint that wraps for want of room falls outside it, rather than showing
+                // half of its line beside buttons taller than the size.
+                left.setBounds(
+                    insets.left,
+                    insets.top + (height - leftHeight) / 2,
+                    width - rightWidth - GAP,
+                    leftHeight
+                );
                 right.setBounds(insets.left + width - rightWidth, insets.top, rightWidth, height);
             } else {
                 left.setBounds(insets.left, insets.top, width, leftHeight);
@@ -596,6 +613,8 @@ final class ScreenshotDialog extends JDialog {
         renderTimer.stop();
         Settings settings = state.settings;
         Palette palette = host.palette(settings);
+        Set<FooterItem> missing = ContentPanel.Footer.missing(data, settings);
+        content.setAddableFooter(missing);
         try {
             content.render(
                 data,
@@ -603,7 +622,7 @@ final class ScreenshotDialog extends JDialog {
                 palette,
                 host.editorFont().get(),
                 host.displayFont().get(),
-                ContentPanel.Footer.of(data, settings).withTexts(state.footerTexts)
+                ContentPanel.Footer.of(data, settings).withTexts(state.footerTexts, missing)
             );
         } catch (RuntimeException | StackOverflowError e) {
             // Runs on the Swing thread: report it in the extension's error log rather than Burp's.
@@ -612,7 +631,10 @@ final class ScreenshotDialog extends JDialog {
         }
         findBar.refresh();
         prettyFailed.setVisible(content.prettyFailed());
-        noTimestamp.setVisible(settings.showTimestamp && data.requestTime() == null);
+        addTime.setVisible(missing.contains(FooterItem.TIME) && !state.footerTexts.containsKey(FooterItem.TIME));
+        addRoundTrip.setVisible(
+            missing.contains(FooterItem.ROUND_TRIP) && !state.footerTexts.containsKey(FooterItem.ROUND_TRIP)
+        );
         String note = BodyStartDialog.note(content.truncated(), state.bodyStarts);
         truncated.setText(note);
         truncated.setVisible(!note.isEmpty());
@@ -880,6 +902,21 @@ final class ScreenshotDialog extends JDialog {
             parts.put(RuleTarget.RESPONSE, whole.responseBytes().bodyLength());
         }
         return parts;
+    }
+
+    /** Opens a field in the footer for an item Burp doesn't have, where the item will show. */
+    private void addFooter(FooterItem item) {
+        JTextField field = content.editFooter(item);
+        if (field == null) {
+            return;
+        }
+        (item == FooterItem.TIME ? addTime : addRoundTrip).setVisible(false);
+        SwingUtilities.invokeLater(() -> {
+            if (field.isShowing()) {
+                field.scrollRectToVisible(new Rectangle(field.getSize()));
+                field.requestFocusInWindow();
+            }
+        });
     }
 
     private void chooseParts() {
